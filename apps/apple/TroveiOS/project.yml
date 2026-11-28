@@ -1,0 +1,62 @@
+name: TroveiOS
+options:
+  bundleIdPrefix: co.velofy
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+packages:
+  TroveKit:
+    path: ../Packages/TroveKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  TroveiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: TroveKit
+        product: TroveKit
+      - target: TroveShareExtension
+        embed: true
+    entitlements:
+      path: TroveiOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.velofy.trove.ios
+        PRODUCT_NAME: Trove
+        INFOPLIST_KEY_CFBundleDisplayName: Trove
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Trove connects to your local or Tailscale trove-server instance to sync memories."
+
+  TroveShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Sources/SharedAppGroupQueue.swift
+    dependencies:
+      - package: TroveKit
+        product: TroveKit
+    entitlements:
+      path: ShareExtension/TroveShareExtension.entitlements
+    info:
+      path: ShareExtension/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.velofy.trove.ios.share
+        PRODUCT_NAME: TroveShareExtension
+        SKIP_INSTALL: YES

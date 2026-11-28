@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Native Apps — Trove for macOS, iOS, Android, Linux, Windows &amp; CLI</title>
+  <meta name="description" content="Download Trove for macOS Apple Silicon (SwiftUI + bundled trove-mcp), iOS/iPadOS with Share Sheet, Android Kotlin Compose + Rust JNI, Linux, Windows, and Rust CLI.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+</head>
+<body>
+  <div class="hq-shell">
+    <aside class="rail" aria-label="Primary Navigation">
+      <div>
+        <a href="/" class="rail-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M4 6h16M12 6v13M7 12h10"/></svg>
+          </span>
+          <span>Trove</span><span class="brand-sub">HQ</span>
+        </a>
+        <div class="rail-group-label">Overview</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="/"><span>Index</span><span class="rail-kbd">01</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span><span class="rail-kbd">APP</span></a>
+          <a class="rail-link" href="/architecture/"><span>Architecture</span><span class="rail-kbd">02</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span><span class="rail-kbd">03</span></a>
+          <a class="rail-link is-active" href="/apps/" aria-current="page"><span>Native Apps</span><span class="rail-kbd">04</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span><span class="rail-kbd">05</span></a>
+        </nav>
+        <div class="rail-group-label">Platforms</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="#macos"><span>macOS (arm64)</span></a>
+          <a class="rail-link" href="#ios"><span>iOS &amp; iPadOS</span></a>
+          <a class="rail-link" href="#android"><span>Android</span></a>
+          <a class="rail-link" href="#linux"><span>Linux</span></a>
+          <a class="rail-link" href="#windows"><span>Windows</span></a>
+          <a class="rail-link" href="#cli"><span>CLI &amp; MCP</span></a>
+        </nav>
+      </div>
+      <div class="rail-footer">
+        <div class="rail-status"><span class="eyebrow-dot ok"></span><span>Signed &amp; Verifiable</span></div>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
+          <span>Surface</span><span class="mono" data-theme-label>Paper</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
+    <aside id="mobile-drawer" class="mobile-drawer">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <a href="/" class="rail-brand" style="padding:0;"><span class="brand-mark">T</span><span>Trove</span></a>
+          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
+        </div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="/"><span>Index</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span></a>
+          <a class="rail-link" href="/architecture/"><span>Architecture</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span></a>
+          <a class="rail-link is-active" href="/apps/"><span>Native Apps</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="hq-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <span class="topbar-crumb"><strong>trove.velofy.co</strong> / native apps</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false"><span class="mono" data-theme-label>Paper</span></button>
+          <a href="/downloads/Trove-macOS-arm64.zip" class="btn btn-sm btn-primary">Download macOS</a>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero-section">
+          <div class="section-inner">
+            <div class="eyebrow"><span class="eyebrow-dot ok"></span> Cross-Platform Native Suite</div>
+            <h1 class="display-h1" style="margin-top:14px;max-width:19ch;">Native apps backed by one <em>Rust</em> memory core.</h1>
+            <p class="lead" style="margin-top:18px;">
+              Every Trove client embeds the same local SQLite WAL + FTS5 + Hybrid RRF engine, keeping your memories instant offline and optionally synchronized via end-to-end encrypted peer deltas.
+            </p>
+          </div>
+        </section>
+
+        <!-- MACOS FLAGSHIP -->
+        <section id="macos" class="section">
+          <div class="section-inner">
+            <div class="bento-grid">
+              <article class="bento-card span-7 is-brain has-grain">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span class="badge badge-ok">AVAILABLE NOW · APPLE SILICON</span>
+                  <span class="mono" style="font-size:11px;color:var(--blue);">macOS 14 Sonoma+</span>
+                </div>
+                <h2 class="section-h2" style="font-size:2.1rem;">Trove.app for macOS</h2>
+                <p>
+                  Built in native SwiftUI with local SQLite storage in <code>~/Library/Application Support/Trove/memory.sqlite</code>. Bundles the standalone stdio <code>trove-mcp</code> binary, exposes loopback HTTP on <code>127.0.0.1:7370</code> (so <a href="/app/" style="color:var(--blue);text-decoration:underline;">Studio</a> syncs live), and offers one-click MCP installation for Claude Code and Cursor.
+                </p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                  <a href="/downloads/Trove-macOS-arm64.zip" class="btn btn-lg btn-primary">Download Trove-macOS-arm64.zip</a>
+                  <a href="/downloads/SHA256SUMS.txt" class="btn btn-lg">SHA256SUMS.txt</a>
+                </div>
+                <div style="padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--tint-stroke);font-family:var(--font-mono);font-size:11px;overflow-x:auto;">
+                  sha256: a475e5def0b50cafbf01497924d2e9cd5a7b3da3c5a6f9bb82aa17c08eed5666
+                </div>
+              </article>
+
+              <article class="bento-card span-5">
+                <span class="badge">VERIFY &amp; CONNECT MCP</span>
+                <h3>One-command verification</h3>
+                <pre class="code-pre" style="border-radius:10px;border:1px solid var(--rule);"><code># Verify checksum
+shasum -a 256 -c SHA256SUMS.txt
+
+# Register bundled MCP in Claude Code
+claude mcp add trove -- \
+  /Applications/Trove.app/Contents/MacOS/trove-mcp</code></pre>
+                <button type="button" class="btn btn-sm" data-copy="claude mcp add trove -- /Applications/Trove.app/Contents/MacOS/trove-mcp">Copy MCP Command</button>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ALL OTHER PLATFORMS -->
+        <section class="section" style="background:var(--page);">
+          <div class="section-inner">
+            <div class="apps-grid">
+              <article id="ios" class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-blue">SWIFTUI + SHARE SHEET</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">iOS 17+ / iPadOS</span>
+                </div>
+                <h3>iOS &amp; iPadOS</h3>
+                <p>Capture links, PDF highlights, voice notes, and code snippets straight from the native iOS Share Sheet into your encrypted local SQLite vault. Powered by the same Rust XCFramework.</p>
+                <div class="mono" style="font-size:11px;color:var(--ink-45);margin-top:auto;">XCFramework · Offline Hybrid RRF · E2EE Sync</div>
+              </article>
+
+              <article id="android" class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-dreaming">KOTLIN COMPOSE + JNI</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Android 12+</span>
+                </div>
+                <h3>Android</h3>
+                <p>Material You Jetpack Compose interface wired to compiled <code>libtrove_core.so</code> via JNI across <code>arm64-v8a</code> and <code>x86_64</code>. Supports Android Share Intent and offline dreaming.</p>
+                <div class="mono" style="font-size:11px;color:var(--ink-45);margin-top:auto;">Kotlin Coroutines · JNI Rust Core · WorkManager Sync</div>
+              </article>
+
+              <article id="linux" class="app-card">
+                <div class="app-card-top">
+                  <span class="badge">APPIMAGE · DEB · RPM</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Linux x86_64 / arm64</span>
+                </div>
+                <h3>Linux Desktop &amp; Headless</h3>
+                <p>Ships both a Wayland/X11 desktop wrapper and a static musl CLI binary ideal for devcontainers, SSH hosts, and air-gapped build servers.</p>
+                <div class="mono" style="font-size:11px;color:var(--ink-45);margin-top:auto;">curl -fsSL https://trove.velofy.co/install.sh | bash</div>
+              </article>
+
+              <article id="windows" class="app-card">
+                <div class="app-card-top">
+                  <span class="badge">MSI · EXE · WSL2</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Windows 11</span>
+                </div>
+                <h3>Windows</h3>
+                <p>Native installer and PowerShell CLI binary with seamless WSL2 loopback bridge on <code>127.0.0.1:7370</code> so Windows editors and Linux agents share one vault.</p>
+                <div class="mono" style="font-size:11px;color:var(--ink-45);margin-top:auto;">MSI / EXE · PowerShell · Loopback :7370</div>
+              </article>
+
+              <article id="cli" class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-ok">MIT OPEN SOURCE</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Cargo / Rust</span>
+                </div>
+                <h3>CLI + Claude Code Plugin</h3>
+                <p>Full open-source Rust workspace with <code>trove index</code>, <code>trove query</code>, <code>trove ask</code>, <code>trove remember</code>, <code>trove ship</code>, and first-party Claude Code plugin commands.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/docs/" class="btn btn-sm btn-primary">CLI &amp; Plugin Docs</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-blue">ZERO INSTALL</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Web / Embedded</span>
+                </div>
+                <h3>Trove HQ Studio</h3>
+                <p>Zero-build browser studio that runs completely offline in your browser and automatically attaches to <code>trove serve</code> or Trove.app when running locally.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/app/" class="btn btn-sm">Open Studio</a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="hq-footer">
+        <div><strong>Trove</strong> by Velofy · MIT License</div>
+        <div class="footer-links">
+          <a href="/">Home</a><a href="/app/">Studio</a><a href="/architecture/">Architecture</a><a href="/benchmarks/">Benchmarks</a><a href="/docs/">Docs</a>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/landing.js"></script>
+</body>
+</html>

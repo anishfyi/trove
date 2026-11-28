@@ -1,0 +1,442 @@
+name: Release Cross-Platform Apps & Libraries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional version tag label for manual builds (e.g. v0.2.0)"
+        required: false
+        default: "dev"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Rust CLI + Server + Desktop Binaries
+  # ---------------------------------------------------------------------------
+  rust-binaries:
+    name: Rust Binaries (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+            cross_gcc: ""
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+            cross_gcc: gcc-aarch64-linux-gnu
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+            cross_gcc: ""
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+            cross_gcc: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux ARM64 cross-toolchain
+        if: matrix.cross_gcc != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.cross_gcc }}
+          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+          echo "CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rust-bin-${{ matrix.target }}
+
+      - name: Build CLI, MCP, Server, and Desktop binaries
+        shell: bash
+        run: |
+          cargo build --release --target ${{ matrix.target }} -p trove-cli -p trove-mcp
+          if cargo metadata --no-deps --format-version 1 | grep -q '"name":"trove-server"'; then
+            cargo build --release --target ${{ matrix.target }} -p trove-server
+          else
+            cargo build --release --target ${{ matrix.target }} --manifest-path crates/trove-server/Cargo.toml
+          fi
+          if cargo metadata --no-deps --format-version 1 | grep -q '"name":"trove-desktop"'; then
+            cargo build --release --target ${{ matrix.target }} -p trove-desktop
+          else
+            cargo build --release --target ${{ matrix.target }} --manifest-path crates/trove-desktop/Cargo.toml
+          fi
+
+      - name: Package release archive
+        shell: bash
+        run: |
+          mkdir -p dist/bin
+          EXT=""
+          if [[ "${{ matrix.target }}" == *"windows"* ]]; then
+            EXT=".exe"
+          fi
+          for bin in trove trove-mcp trove-server trove-desktop; do
+            for candidate in \
+              "target/${{ matrix.target }}/release/${bin}${EXT}" \
+              "crates/trove-server/target/${{ matrix.target }}/release/${bin}${EXT}" \
+              "crates/trove-desktop/target/${{ matrix.target }}/release/${bin}${EXT}"; do
+              if [ -f "$candidate" ]; then
+                cp "$candidate" "dist/bin/"
+                break
+              fi
+            done
+          done
+          ls -la dist/bin
+          NAME="trove-${{ matrix.target }}"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            powershell -Command "Compress-Archive -Path dist/bin/* -DestinationPath dist/${NAME}.zip"
+          else
+            tar -C dist/bin -czf "dist/${NAME}.tar.gz" .
+          fi
+
+      - name: Upload Rust binary archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-binaries-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+
+  # ---------------------------------------------------------------------------
+  # 2a. Rust FFI Libraries (Linux / Windows / macOS)
+  # ---------------------------------------------------------------------------
+  ffi-desktop:
+    name: FFI Library (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            libs: "libtrove_ffi.so libtrove_ffi.a"
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            libs: "trove_ffi.dll trove_ffi.dll.lib trove_ffi.lib"
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            libs: "libtrove_ffi.dylib libtrove_ffi.a"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ffi-${{ matrix.target }}
+
+      - name: Build libtrove_ffi
+        shell: bash
+        run: |
+          if cargo metadata --no-deps --format-version 1 | grep -q '"name":"trove-ffi"'; then
+            cargo build --release --target ${{ matrix.target }} -p trove-ffi
+            OUT_DIR="target/${{ matrix.target }}/release"
+          else
+            cargo build --release --target ${{ matrix.target }} --manifest-path crates/trove-ffi/Cargo.toml
+            OUT_DIR="crates/trove-ffi/target/${{ matrix.target }}/release"
+          fi
+          mkdir -p dist/ffi/include
+          cp -r crates/trove-ffi/include/* dist/ffi/include/ 2>/dev/null || true
+          for lib in ${{ matrix.libs }}; do
+            if [ -f "${OUT_DIR}/${lib}" ]; then
+              cp "${OUT_DIR}/${lib}" dist/ffi/
+            fi
+          done
+          tar -C dist/ffi -czf "dist/trove-ffi-${{ matrix.target }}.tar.gz" .
+
+      - name: Upload desktop FFI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffi-${{ matrix.target }}
+          path: dist/trove-ffi-${{ matrix.target }}.tar.gz
+
+  # ---------------------------------------------------------------------------
+  # 2b. Rust FFI Libraries for Android (cargo-ndk: arm64-v8a + x86_64)
+  # ---------------------------------------------------------------------------
+  ffi-android:
+    name: FFI Android (cargo-ndk arm64-v8a & x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ffi-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Android JNI libraries
+        run: |
+          mkdir -p dist/jniLibs
+          cargo ndk \
+            --manifest-path crates/trove-ffi/Cargo.toml \
+            -t arm64-v8a \
+            -t x86_64 \
+            -o dist/jniLibs \
+            build --release
+          tar -C dist/jniLibs -czf dist/trove-ffi-android-jniLibs.tar.gz .
+
+      - name: Upload Android JNI libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffi-android-jnilibs
+          path: |
+            dist/jniLibs
+            dist/trove-ffi-android-jniLibs.tar.gz
+
+  # ---------------------------------------------------------------------------
+  # 2c. Rust FFI Apple XCFramework (macOS + iOS + iOS Simulator)
+  # ---------------------------------------------------------------------------
+  ffi-apple-xcframework:
+    name: FFI Apple XCFramework
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ffi-apple-xcframework
+
+      - name: Build static libs and assemble TroveFFI.xcframework
+        run: |
+          for target in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim; do
+            cargo build --release --target "$target" --manifest-path crates/trove-ffi/Cargo.toml
+          done
+          mkdir -p dist
+          BASE="crates/trove-ffi/target"
+          HEADERS="crates/trove-ffi/include"
+          xcodebuild -create-xcframework \
+            -library "${BASE}/aarch64-apple-darwin/release/libtrove_ffi.a" -headers "${HEADERS}" \
+            -library "${BASE}/aarch64-apple-ios/release/libtrove_ffi.a" -headers "${HEADERS}" \
+            -library "${BASE}/aarch64-apple-ios-sim/release/libtrove_ffi.a" -headers "${HEADERS}" \
+            -output dist/TroveFFI.xcframework
+          ditto -c -k --sequesterRsrc --keepParent dist/TroveFFI.xcframework dist/TroveFFI.xcframework.zip
+
+      - name: Upload Apple XCFramework
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffi-apple-xcframework
+          path: dist/TroveFFI.xcframework.zip
+
+  # ---------------------------------------------------------------------------
+  # 3. Linux & Windows Tauri v2 Desktop Installers (.deb, .AppImage, .msi, .exe)
+  # ---------------------------------------------------------------------------
+  desktop-installers:
+    name: Tauri Desktop Installers (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            script: build:linux
+          - platform: windows
+            os: windows-latest
+            script: build:windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri & packaging dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: tauri-${{ matrix.platform }}
+
+      - name: Install Tauri CLI & build native installers
+        working-directory: apps/desktop
+        run: |
+          npm install
+          npm run ${{ matrix.script }}
+
+      - name: Upload Linux installers (.deb, .AppImage, .rpm)
+        if: matrix.platform == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installers-linux
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
+
+      - name: Upload Windows installers (.msi, .exe)
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installers-windows
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+
+  # ---------------------------------------------------------------------------
+  # 4. Swift macOS & iOS Builds (xcodegen + xcodebuild)
+  # ---------------------------------------------------------------------------
+  apple-apps:
+    name: Apple Apps (macOS & iOS SwiftUI)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate and build TroveMac (macOS arm64)
+        working-directory: apps/apple/TroveMac
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project TroveMac.xcodeproj \
+            -scheme TroveMac \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p ../../../dist
+          ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/Trove.app ../../../dist/Trove-macOS-arm64.zip
+
+      - name: Generate and build TroveiOS (iOS arm64)
+        working-directory: apps/apple/TroveiOS
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project TroveiOS.xcodeproj \
+            -scheme TroveiOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/TroveiOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+          mkdir -p ../../../dist
+          ditto -c -k --sequesterRsrc --keepParent build/TroveiOS.xcarchive ../../../dist/Trove-iOS-arm64.xcarchive.zip
+
+      - name: Upload Apple app bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-apps
+          path: |
+            dist/Trove-macOS-arm64.zip
+            dist/Trove-iOS-arm64.xcarchive.zip
+
+  # ---------------------------------------------------------------------------
+  # 5. Android APK & AAB (./gradlew assembleRelease bundleRelease)
+  # ---------------------------------------------------------------------------
+  android-app:
+    name: Android App (APK & AAB)
+    needs: [ffi-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Download Android JNI libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: ffi-android-jnilibs
+          path: /tmp/ffi-android
+
+      - name: Copy JNI libraries into Android project
+        run: |
+          mkdir -p apps/android/app/src/main/jniLibs
+          cp -r /tmp/ffi-android/jniLibs/* apps/android/app/src/main/jniLibs/
+
+      - name: Build Android Release APK & AAB
+        working-directory: apps/android
+        run: |
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper
+          fi
+          chmod +x ./gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Upload Android APK & AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: |
+            apps/android/app/build/outputs/apk/release/*.apk
+            apps/android/app/build/outputs/bundle/release/*.aab
+
+  # ---------------------------------------------------------------------------
+  # 6. Publish GitHub Release with SHA256SUMS (on v* tag pushes)
+  # ---------------------------------------------------------------------------
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - rust-binaries
+      - ffi-desktop
+      - ffi-android
+      - ffi-apple-xcframework
+      - desktop-installers
+      - apple-apps
+      - android-app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-artifacts
+        run: |
+          find . -maxdepth 2 -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-artifacts/*
+            release-artifacts/SHA256SUMS.txt

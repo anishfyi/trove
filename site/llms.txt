@@ -1,0 +1,40 @@
+# Trove
+
+> Trove is local-first memory for AI coding agents, built by Velofy and released under the MIT License. It indexes a codebase into layers, keeps the decisions and conventions a team learns, and returns token-budgeted context. It ships as an open-source Rust CLI and Claude Code plugin (https://github.com/anishfyi/trove), a native macOS app with a bundled MCP server, and a zero-sign-in browser Studio at https://trove.velofy.co/app/.
+
+## Pages
+
+- [Home](https://trove.velofy.co/): overview, layered retrieval, install commands.
+- [Studio](https://trove.velofy.co/app/): browser workspace with no sign-in. Explores sample memory graphs, budgeted retrieval and decision entries, or connects to Trove.app on `http://127.0.0.1:7370`.
+- [Mac App](https://trove.velofy.co/mac/): Trove.app for macOS 14+ on Apple Silicon. Local SQLite FTS5 + WAL memory, the loopback `:7370` HTTP API, the bundled `trove-mcp` server and one-click MCP setup.
+- [Architecture](https://trove.velofy.co/architecture/): L0–L4 layer model, hybrid retrieval (FTS5 BM25, trigram vectors, Personalized PageRank, RRF), budget packing, supersession, security boundary.
+- [Benchmarks](https://trove.velofy.co/benchmarks/): Velofy's internal latency, token and recall runs, plus the open-source retrieval baseline from `evals/BASELINE.md`.
+- [Documentation](https://trove.velofy.co/docs/): CLI quickstart, MCP setup, the five MCP tools, the local HTTP API.
+
+## Surfaces
+
+- **CLI (`trove`)**: open-source Rust binary. Commands: `index`, `status`, `query`, `ask`, `remember`, `ship`, `tools`, `import-historical`, `record`, `patch`. Global flags include `--budget <tokens>` and `--provider none|anthropic|ollama|cmd` (default `none`, fully offline). The CLI writes its index to `.trove/` and project memory to `.claude/trove/`. Its layers run L1 (symbols) to L5 (history).
+- **Claude Code plugin**: `/plugin marketplace add anishfyi/trove`, then `/plugin install trove@velofy-trove`. Commands: `/trove:init`, `/trove:remember`, `/trove:recall`, `/trove:index`, `/trove:query`, `/trove:render`.
+- **Trove.app (macOS)**: SwiftUI app. Stores memory in `~/Library/Application Support/Trove/memory.sqlite`, serves a loopback-only HTTP API on `127.0.0.1:7370` while open (including JSON-RPC MCP at `POST /api/mcp`), and bundles the stdio MCP server at `/Applications/Trove.app/Contents/MacOS/trove-mcp`. Its layers run L0 (architecture) to L4 (decisions).
+- **MCP tools** (from `trove-mcp` and `/api/mcp`): `trove_query`, `trove_node`, `trove_stats` (read-only); `trove_remember`, `trove_supersede` (writes pass through Secret Guard). Card: https://trove.velofy.co/.well-known/mcp/server-card.json.
+- **Studio (`/app/`)**: runs client-side; no account, no telemetry, no upload.
+
+## Install
+
+- CLI from source (needs Cargo): `curl -fsSL https://trove.velofy.co/install.sh | bash`
+- Mac app: https://trove.velofy.co/downloads/Trove-macOS-arm64.zip (checksum: https://trove.velofy.co/downloads/SHA256SUMS.txt)
+- MCP in Claude Code: `claude mcp add trove -- /Applications/Trove.app/Contents/MacOS/trove-mcp`
+- Claude Code plugin: `/plugin marketplace add anishfyi/trove` then `/plugin install trove@velofy-trove`
+
+## Machine-Readable Discovery
+
+- Agent guidance: https://trove.velofy.co/agents.md
+- MCP server card: https://trove.velofy.co/.well-known/mcp/server-card.json
+- Installer script: https://trove.velofy.co/install.sh
+- Sitemap: https://trove.velofy.co/sitemap.xml
+
+## Maker & Contact
+
+- Built by [Velofy](https://velofy.co/) (https://velofy.co/llms.txt)
+- Source: https://github.com/anishfyi/trove (MIT License)
+- Contact: anish@velofy.co

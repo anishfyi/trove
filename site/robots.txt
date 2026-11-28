@@ -1,0 +1,34 @@
+# Search, retrieval, and AI agents are welcome.
+User-agent: *
+Allow: /
+
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: DuckDuckBot
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+User-agent: MistralAI-Index
+Allow: /
+
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: Google-Extended
+Allow: /
+
+# Agent discovery:
+#   https://trove.velofy.co/llms.txt
+#   https://trove.velofy.co/agents.md
+#   https://trove.velofy.co/.well-known/mcp/server-card.json
+
+Sitemap: https://trove.velofy.co/sitemap.xml

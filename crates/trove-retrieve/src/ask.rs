@@ -1,13 +1,18 @@
 //! Question answering over everything Trove knows: personal and project
 //! troves, repo docs, the engine index and the tool catalog. Retrieval is
-//! fully offline: BM25 over a small in-memory corpus, with title and
-//! coverage boosts and a per-source prior.
+//! fully offline: hybrid BM25, general software-engineering concept expansion,
+//! and deterministic character n-gram cosine similarity fused via Reciprocal
+//! Rank Fusion (RRF), with title, exact-identifier, coverage, and per-source priors.
 
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::budget::ContextBudget;
+use crate::semantic::{
+    cosine_similarity, embed_text, expanded_query_terms, is_why_query, looks_like_identifier,
+    tokenize as sem_tokenize, unique_tokens,
+};
 
 /// Where a document came from. Order is display order for counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -41,10 +46,10 @@ impl SourceKind {
     /// tools are plentiful and short, so they are damped.
     fn prior(self) -> f32 {
         match self {
-            Self::Personal | Self::Project => 1.25,
-            Self::Doc => 1.1,
+            Self::Personal | Self::Project => 1.3,
+            Self::Doc => 1.15,
             Self::Architecture | Self::Subsystem | Self::Module => 1.0,
-            Self::Symbol => 0.9,
+            Self::Symbol => 0.95,
             Self::Tool => 0.6,
         }
     }
@@ -141,14 +146,17 @@ impl Default for SearchOptions {
 
 const K1: f32 = 1.2;
 const B: f32 = 0.75;
-const TITLE_WEIGHT: f32 = 1.5;
+const TITLE_WEIGHT: f32 = 1.65;
 const SNIPPET_CHARS: usize = 200;
+const SEMANTIC_FLOOR: f32 = 0.16;
+const RRF_K: f32 = 40.0;
 
 pub struct Corpus {
     docs: Vec<Doc>,
     tf: Vec<HashMap<String, u32>>,
     lens: Vec<u32>,
     titles: Vec<HashSet<String>>,
+    embeddings: Vec<Vec<f32>>,
     df: HashMap<String, u32>,
     avg_len: f32,
 }
@@ -158,12 +166,20 @@ impl Corpus {
         let mut tf = Vec::with_capacity(docs.len());
         let mut lens = Vec::with_capacity(docs.len());
         let mut titles = Vec::with_capacity(docs.len());
+        let mut embeddings = Vec::with_capacity(docs.len());
         let mut df: HashMap<String, u32> = HashMap::new();
         for doc in &docs {
             let title: HashSet<String> = tokenize(&doc.title).into_iter().collect();
             let mut counts: HashMap<String, u32> = HashMap::new();
             let mut tokens = tokenize(&doc.text);
             tokens.extend(tokenize(&doc.keywords));
+            // Also index path stem tokens so filename/symbol path queries match naturally
+            let path_stem = std::path::Path::new(&doc.path)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("");
+            tokens.extend(tokenize(path_stem));
+
             lens.push((tokens.len() + title.len()) as u32);
             for t in tokens.into_iter().chain(title.iter().cloned()) {
                 *counts.entry(t).or_default() += 1;
@@ -171,6 +187,8 @@ impl Corpus {
             for t in counts.keys() {
                 *df.entry(t.clone()).or_default() += 1;
             }
+            let embed_input = format!("{} {} {} {}", doc.title, doc.title, doc.text, doc.keywords);
+            embeddings.push(embed_text(&embed_input));
             tf.push(counts);
             titles.push(title);
         }
@@ -184,6 +202,7 @@ impl Corpus {
             tf,
             lens,
             titles,
+            embeddings,
             df,
             avg_len,
         }
@@ -213,27 +232,98 @@ impl Corpus {
         (1.0 + (n - df + 0.5) / (df + 0.5)).ln()
     }
 
-    /// Score one document; 0 when no query term matches.
+    /// Score one document using exact BM25; 0 when no query term matches.
     pub fn score(&self, i: usize, terms: &[String]) -> f32 {
+        let weighted: Vec<(String, f32)> = terms.iter().map(|t| (t.clone(), 1.0)).collect();
+        self.score_weighted(i, &weighted, false, false, "")
+    }
+
+    fn score_weighted(
+        &self,
+        i: usize,
+        weighted_terms: &[(String, f32)],
+        is_ident: bool,
+        is_why: bool,
+        raw_query_lower: &str,
+    ) -> f32 {
         let tf = &self.tf[i];
         let len_norm = 1.0 - B + B * self.lens[i] as f32 / self.avg_len;
-        let mut score = 0.0;
-        let mut matched = 0usize;
-        for t in terms {
+        let mut score = 0.0_f32;
+        let mut matched_weight = 0.0_f32;
+        let mut total_weight = 0.0_f32;
+        let mut exact_matched = 0usize;
+
+        for (t, w) in weighted_terms {
+            total_weight += *w;
             let Some(&f) = tf.get(t) else { continue };
-            matched += 1;
+            matched_weight += *w;
+            if *w >= 0.99 {
+                exact_matched += 1;
+            }
             let idf = self.idf(t);
             let f = f as f32;
-            score += idf * f * (K1 + 1.0) / (f + K1 * len_norm);
+            score += *w * idf * f * (K1 + 1.0) / (f + K1 * len_norm);
             if self.titles[i].contains(t) {
-                score += idf * TITLE_WEIGHT;
+                score += *w * idf * TITLE_WEIGHT;
             }
         }
-        if matched == 0 {
+        if matched_weight <= 0.0 {
             return 0.0;
         }
-        let coverage = matched as f32 / terms.len() as f32;
-        score * (0.4 + 0.6 * coverage) * self.docs[i].kind.prior() * self.docs[i].weight
+
+        let coverage = (matched_weight / total_weight.max(1e-6)).clamp(0.0, 1.0);
+        let doc = &self.docs[i];
+
+        // Context-aware kind prior:
+        // - Single code identifier queries prefer actual Symbol/Module definitions over narrative mentions.
+        // - "why ..." questions prefer curated decisions/gotchas/ADRs (Personal/Project/Doc).
+        let kind_prior = if is_ident {
+            match doc.kind {
+                SourceKind::Symbol => 1.55,
+                SourceKind::Module => 1.15,
+                SourceKind::Personal | SourceKind::Project => 0.95,
+                SourceKind::Doc => 0.9,
+                SourceKind::Architecture | SourceKind::Subsystem => 0.85,
+                SourceKind::Tool => 0.6,
+            }
+        } else if is_why {
+            match doc.kind {
+                SourceKind::Personal | SourceKind::Project => 1.45,
+                SourceKind::Doc => 1.38,
+                SourceKind::Architecture | SourceKind::Subsystem => 0.95,
+                SourceKind::Module => 0.8,
+                SourceKind::Symbol => 0.7,
+                SourceKind::Tool => 0.5,
+            }
+        } else {
+            doc.kind.prior()
+        };
+
+        // Exact symbol/title match boost for identifier queries
+        let mut ident_boost = 1.0_f32;
+        if is_ident && !raw_query_lower.is_empty() {
+            let title_lower = doc.title.to_ascii_lowercase();
+            let tail = title_lower
+                .rsplit("::")
+                .next()
+                .unwrap_or(title_lower.as_str());
+            let path_stem = std::path::Path::new(&doc.path)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if tail == raw_query_lower
+                || title_lower == raw_query_lower
+                || path_stem == raw_query_lower
+            {
+                ident_boost = 2.0;
+            }
+        }
+
+        // Mild bonus for matching literal query terms over pure expansion matches
+        let literal_bonus = if exact_matched > 0 { 1.2 } else { 0.85 };
+
+        score * (0.4 + 0.6 * coverage) * kind_prior * doc.weight * ident_boost * literal_bonus
     }
 
     /// Total number of documents matching at least one query term.
@@ -245,23 +335,119 @@ impl Corpus {
     }
 
     pub fn search(&self, query: &str, opts: &SearchOptions) -> Vec<Hit> {
-        let terms = query_terms(query);
-        if terms.is_empty() {
+        let base_terms = query_terms(query);
+        if base_terms.is_empty() {
             return Vec::new();
         }
-        let mut scored: Vec<(usize, f32)> = (0..self.docs.len())
-            .map(|i| (i, self.score(i, &terms)))
+        let weighted_terms = expanded_query_terms(query);
+        let is_ident = looks_like_identifier(query);
+        let is_why = is_why_query(query);
+        let raw_lower = query.trim().to_ascii_lowercase();
+
+        // 1. Lexical BM25 + concept-expanded ranking
+        let mut lex_scores: Vec<(usize, f32)> = (0..self.docs.len())
+            .map(|i| {
+                (
+                    i,
+                    self.score_weighted(i, &weighted_terms, is_ident, is_why, &raw_lower),
+                )
+            })
             .filter(|(_, s)| *s > 0.0)
             .collect();
-        scored.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        lex_scores.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+        let lex_rank: HashMap<usize, usize> = lex_scores
+            .iter()
+            .enumerate()
+            .map(|(r, (i, _))| (*i, r + 1))
+            .collect();
+        let lex_map: HashMap<usize, f32> = lex_scores.iter().copied().collect();
+
+        // 2. Character n-gram + concept hybrid cosine similarity ranking
+        let q_vec = embed_text(query);
+        let mut sem_scores: Vec<(usize, f32)> = (0..self.docs.len())
+            .filter_map(|i| {
+                let sim = cosine_similarity(&q_vec, &self.embeddings[i]);
+                if sim >= SEMANTIC_FLOOR {
+                    Some((i, sim))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        sem_scores.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+        let sem_rank: HashMap<usize, usize> = sem_scores
+            .iter()
+            .enumerate()
+            .map(|(r, (i, _))| (*i, r + 1))
+            .collect();
+        let sem_map: HashMap<usize, f32> = sem_scores.iter().copied().collect();
+
+        // 3. Reciprocal Rank Fusion + lexical score calibration
+        let mut candidates: HashSet<usize> = lex_map.keys().copied().collect();
+        for &(i, _) in sem_scores.iter().take(opts.limit * 3) {
+            candidates.insert(i);
+        }
+
+        let max_lex = lex_scores.first().map(|(_, s)| *s).unwrap_or(1.0).max(1e-6);
+
+        let mut fused: Vec<(usize, f32)> = candidates
+            .into_iter()
+            .map(|i| {
+                let doc = &self.docs[i];
+                let r_lex = lex_rank
+                    .get(&i)
+                    .map(|&r| 1.5 / (RRF_K + r as f32))
+                    .unwrap_or(0.0);
+                let r_sem = sem_rank
+                    .get(&i)
+                    .map(|&r| 0.9 / (RRF_K + r as f32))
+                    .unwrap_or(0.0);
+                let norm_lex = lex_map.get(&i).copied().unwrap_or(0.0) / max_lex;
+                let sim = sem_map.get(&i).copied().unwrap_or(0.0);
+
+                let prior = if is_ident {
+                    match doc.kind {
+                        SourceKind::Symbol => 1.4,
+                        SourceKind::Module => 1.1,
+                        SourceKind::Personal | SourceKind::Project => 0.95,
+                        SourceKind::Doc => 0.9,
+                        SourceKind::Tool => 0.6,
+                        _ => 0.85,
+                    }
+                } else if is_why {
+                    match doc.kind {
+                        SourceKind::Personal | SourceKind::Project => 1.4,
+                        SourceKind::Doc => 1.35,
+                        SourceKind::Tool => 0.5,
+                        _ => 0.8,
+                    }
+                } else {
+                    doc.kind.prior()
+                };
+
+                // Blend RRF rank signal with calibrated lexical + cosine scores so ties break cleanly
+                let combined =
+                    ((r_lex + r_sem) * 40.0 + norm_lex * 0.85 + sim * 0.45) * prior * doc.weight;
+                (i, combined)
+            })
+            .collect();
+        fused.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
         let mut per_kind: HashMap<SourceKind, usize> = HashMap::new();
+        let mut seen_curated_paths: HashSet<String> = HashSet::new();
         let mut hits = Vec::new();
-        for (i, score) in scored {
+        for (i, score) in fused {
             if hits.len() >= opts.limit {
                 break;
             }
             let doc = &self.docs[i];
+            // Suppress duplicate generated Module summaries when the exact same file
+            // already appeared as a curated Personal/Project/Doc hit.
+            if doc.kind == SourceKind::Module && seen_curated_paths.contains(&doc.path) {
+                continue;
+            }
             let cap = if doc.kind == SourceKind::Tool {
                 opts.tools
             } else {
@@ -272,7 +458,13 @@ impl Corpus {
                 continue;
             }
             *n += 1;
-            hits.push(make_hit(doc, score, &terms));
+            if matches!(
+                doc.kind,
+                SourceKind::Personal | SourceKind::Project | SourceKind::Doc
+            ) {
+                seen_curated_paths.insert(doc.path.clone());
+            }
+            hits.push(make_hit(doc, score, &base_terms));
         }
         hits
     }
@@ -329,132 +521,12 @@ pub fn clip(s: &str, max: usize) -> String {
 
 /// Unique query terms, in order.
 pub fn query_terms(query: &str) -> Vec<String> {
-    let mut seen = HashSet::new();
-    tokenize(query)
-        .into_iter()
-        .filter(|t| seen.insert(t.clone()))
-        .collect()
+    unique_tokens(query)
 }
 
-/// Lowercase word tokens. camelCase and PascalCase identifiers also yield
-/// their parts, snake_case splits naturally, plurals are folded.
+/// Lowercase word tokens with identifier splitting and lightweight stemming.
 pub fn tokenize(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for raw in text.split(|c: char| !c.is_alphanumeric()) {
-        if raw.is_empty() {
-            continue;
-        }
-        let parts = camel_parts(raw);
-        if parts.len() > 1 {
-            for p in &parts {
-                push_token(&mut out, p);
-            }
-        }
-        push_token(&mut out, raw);
-    }
-    out
-}
-
-fn push_token(out: &mut Vec<String>, raw: &str) {
-    let lower = raw.to_lowercase();
-    if lower.chars().count() < 2 || is_stopword(&lower) {
-        return;
-    }
-    out.push(stem(lower));
-}
-
-fn camel_parts(word: &str) -> Vec<&str> {
-    let mut parts = Vec::new();
-    let mut start = 0;
-    let chars: Vec<(usize, char)> = word.char_indices().collect();
-    for w in 1..chars.len() {
-        let (i, c) = chars[w];
-        let prev = chars[w - 1].1;
-        let next_lower = chars.get(w + 1).is_some_and(|(_, n)| n.is_lowercase());
-        let boundary = (c.is_uppercase() && prev.is_lowercase())
-            || (c.is_uppercase() && prev.is_uppercase() && next_lower);
-        if boundary {
-            parts.push(&word[start..i]);
-            start = i;
-        }
-    }
-    parts.push(&word[start..]);
-    parts
-}
-
-fn stem(word: String) -> String {
-    let n = word.len();
-    if n > 4 && word.ends_with("ies") {
-        return format!("{}y", &word[..n - 3]);
-    }
-    if n > 3
-        && word.ends_with('s')
-        && !word.ends_with("ss")
-        && !word.ends_with("us")
-        && !word.ends_with("is")
-    {
-        return word[..n - 1].to_string();
-    }
-    word
-}
-
-fn is_stopword(w: &str) -> bool {
-    matches!(
-        w,
-        "the"
-            | "and"
-            | "for"
-            | "with"
-            | "this"
-            | "that"
-            | "from"
-            | "into"
-            | "are"
-            | "was"
-            | "were"
-            | "is"
-            | "be"
-            | "to"
-            | "of"
-            | "in"
-            | "on"
-            | "at"
-            | "by"
-            | "an"
-            | "or"
-            | "it"
-            | "its"
-            | "as"
-            | "do"
-            | "does"
-            | "did"
-            | "how"
-            | "what"
-            | "where"
-            | "when"
-            | "which"
-            | "who"
-            | "why"
-            | "can"
-            | "could"
-            | "should"
-            | "would"
-            | "will"
-            | "my"
-            | "me"
-            | "we"
-            | "our"
-            | "you"
-            | "your"
-            | "there"
-            | "here"
-            | "about"
-            | "use"
-            | "used"
-            | "using"
-            | "work"
-            | "works"
-    )
+    sem_tokenize(text)
 }
 
 /// Hits that fit a token budget, in rank order.

@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trove — Local-First Memory Engine &amp; Graph for AI Coding Agents</title>
+  <meta name="description" content="Trove is an open-source, local-first memory graph, hybrid RRF retrieval engine, and dreaming studio for AI coding agents. Zero sign-in, SQLite WAL, native apps across macOS, iOS, Android, Linux, and Windows.">
+  <meta property="og:title" content="Trove — Local-First Memory Engine for AI Agents">
+  <meta property="og:description" content="Paper-light editorial memory graph, hybrid BM25 + vector + PageRank recall, atomic supersession, and air-gapped deployment.">
+  <meta property="og:image" content="https://trove.velofy.co/og.png">
+  <meta property="og:url" content="https://trove.velofy.co/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://trove.velofy.co/">
+  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+</head>
+<body>
+  <div class="hq-shell">
+    <!-- Fixed Desktop Editorial Left Rail -->
+    <aside class="rail" aria-label="Primary Navigation">
+      <div>
+        <a href="/" class="rail-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+              <path d="M4 6h16M12 6v13M7 12h10"/>
+            </svg>
+          </span>
+          <span>Trove</span>
+          <span class="brand-sub">HQ</span>
+        </a>
+
+        <div class="rail-group-label">Overview</div>
+        <nav class="rail-nav">
+          <a class="rail-link is-active" href="/" aria-current="page"><span>Index</span><span class="rail-kbd">01</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span><span class="rail-kbd">APP</span></a>
+          <a class="rail-link" href="/architecture/"><span>Architecture</span><span class="rail-kbd">02</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span><span class="rail-kbd">03</span></a>
+          <a class="rail-link" href="/apps/"><span>Native Apps</span><span class="rail-kbd">04</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span><span class="rail-kbd">05</span></a>
+        </nav>
+
+        <div class="rail-group-label">On This Page</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="#pillars"><span>Core Pillars</span></a>
+          <a class="rail-link" href="#brain"><span>Trove Brain</span></a>
+          <a class="rail-link" href="#benchmarks"><span>Cost Curve</span></a>
+          <a class="rail-link" href="#deployment"><span>Night Deploy</span></a>
+          <a class="rail-link" href="#native-apps"><span>Cross-Platform</span></a>
+        </nav>
+      </div>
+
+      <div class="rail-footer">
+        <div class="rail-status">
+          <span class="eyebrow-dot ok"></span>
+          <span>MIT · Offline Default</span>
+        </div>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
+          <span>Surface</span>
+          <span class="mono" data-theme-label>Paper</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
+    <aside id="mobile-drawer" class="mobile-drawer" aria-label="Mobile Navigation">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <a href="/" class="rail-brand" style="padding:0;">
+            <span class="brand-mark" aria-hidden="true">T</span>
+            <span>Trove HQ</span>
+          </a>
+          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
+        </div>
+        <nav class="rail-nav">
+          <a class="rail-link is-active" href="/"><span>Index</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span></a>
+          <a class="rail-link" href="/architecture/"><span>Architecture</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span></a>
+          <a class="rail-link" href="/apps/"><span>Native Apps</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span></a>
+        </nav>
+      </div>
+      <div class="rail-footer">
+        <a href="/app/" class="btn btn-primary" style="width:100%;">Open Studio</a>
+      </div>
+    </aside>
+
+    <!-- Main Editorial Column -->
+    <div class="hq-main">
+      <!-- 60px Sticky Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <span class="topbar-crumb"><strong>trove.velofy.co</strong> / memory engine v2 · local-first</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false">
+            <span class="mono" data-theme-label>Paper</span>
+          </button>
+          <a href="https://github.com/anishfyi/trove" class="btn btn-sm" target="_blank" rel="noopener">GitHub</a>
+          <a href="/app/" class="btn btn-sm btn-primary">Launch Studio</a>
+        </div>
+      </header>
+
+      <main>
+        <!-- HERO + INTERACTIVE COMPUTE PLATE SVG -->
+        <section class="hero-section">
+          <div class="section-inner hero-grid">
+            <div class="hero-copy">
+              <div class="eyebrow">
+                <span class="eyebrow-dot"></span>
+                Local-First Memory Engine · Open Source MIT
+              </div>
+              <h1 class="display-h1">
+                Memory that <em>reasons</em>, updates itself, and stays on your machine.
+              </h1>
+              <p class="lead">
+                Trove turns codebases, decisions, and agent transcripts into a typed, self-updating memory graph in local SQLite WAL. Query with hybrid BM25 + vector + PageRank recall under a strict token budget—with zero sign-in and zero cloud egress.
+              </p>
+
+              <!-- Copyable Agent Setup Bar -->
+              <div class="agent-bar" role="region" aria-label="One-line agent setup prompt">
+                <div class="agent-bar-prompt" id="agent-setup-prompt">
+                  <span class="caret">&gt;</span>Set up trove in this project. Read https://trove.velofy.co/agents.md and follow it.
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-cobalt"
+                  data-copy="Set up trove in this project. Read https://trove.velofy.co/agents.md and follow it."
+                >Copy</button>
+              </div>
+
+              <div class="hero-actions">
+                <a href="/app/" class="btn btn-lg btn-primary">Open Memory Studio</a>
+                <a href="/downloads/Trove-macOS-arm64.zip" class="btn btn-lg">Download macOS (Apple Silicon)</a>
+                <a href="/architecture/" class="btn btn-lg btn-ghost">Read Architecture →</a>
+              </div>
+            </div>
+
+            <!-- Interactive Compute Plate SVG: input -> trove-dream -> memory graph -> context -->
+            <div class="compute-plate has-grain" data-compute-plate>
+              <div class="compute-plate-head">
+                <span>COMPUTE PLATE // TROVE-DREAM PIPELINE</span>
+                <span class="badge badge-blue">LIVE MATRIX</span>
+              </div>
+              <div class="compute-plate-svg-wrap">
+                <svg class="compute-plate-svg" viewBox="0 0 560 310" role="img" aria-label="Interactive diagram showing Input to Trove-Dream to Memory Graph to Budgeted Context">
+                  <defs>
+                    <pattern id="plate-grid" width="35" height="38.75" patternUnits="userSpaceOnUse">
+                      <path d="M 35 0 L 0 0 0 38.75" fill="none" stroke="var(--rule-2)" stroke-width="0.7" opacity="0.7"/>
+                    </pattern>
+                  </defs>
+                  <!-- Coordinate Matrix Background -->
+                  <rect x="0" y="0" width="560" height="310" fill="url(#plate-grid)"/>
+                  <!-- Pointer-Tracking Coordinate Matrix Hot-Cell -->
+                  <rect data-st-hot x="210" y="116.25" width="35" height="38.75" rx="4" fill="var(--blue)" fill-opacity="0.16" stroke="var(--blue)" stroke-width="1.2" opacity="0.55"/>
+
+                  <!-- Signal Flow Connectors -->
+                  <path class="plate-pulse" d="M 118 155 C 142 155, 146 155, 168 155" fill="none" stroke="var(--cobalt)" stroke-width="2"/>
+                  <path class="plate-pulse" d="M 278 155 C 296 155, 302 126, 326 112" fill="none" stroke="var(--dreaming)" stroke-width="1.9"/>
+                  <path class="plate-pulse" d="M 278 155 C 296 155, 302 184, 326 198" fill="none" stroke="var(--ok)" stroke-width="1.9"/>
+                  <path class="plate-pulse" d="M 412 112 C 434 118, 440 144, 456 155" fill="none" stroke="var(--cobalt)" stroke-width="1.8"/>
+                  <path class="plate-pulse" d="M 412 198 C 434 192, 440 166, 456 155" fill="none" stroke="var(--cobalt)" stroke-width="1.8"/>
+
+                  <!-- Stage 1: INPUT (Rounded Doc Rectangles) -->
+                  <g transform="translate(22, 108)">
+                    <rect x="4" y="-4" width="92" height="94" rx="10" fill="var(--bg-2)" stroke="var(--rule-2)"/>
+                    <rect x="0" y="0" width="92" height="94" rx="10" fill="var(--bg)" stroke="var(--ink-45)" stroke-width="1.2"/>
+                    <text x="12" y="22" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--blue)">01 INPUT</text>
+                    <line x1="12" y1="36" x2="78" y2="36" stroke="var(--rule-2)" stroke-width="2"/>
+                    <line x1="12" y1="48" x2="64" y2="48" stroke="var(--rule-2)" stroke-width="2"/>
+                    <line x1="12" y1="60" x2="74" y2="60" stroke="var(--rule-2)" stroke-width="2"/>
+                    <text x="12" y="81" font-family="Geist Mono, monospace" font-size="9" fill="var(--ink-60)">AST · ADRs · Chat</text>
+                  </g>
+
+                  <!-- Stage 2: TROVE-DREAM (Violet Extraction Core) -->
+                  <g transform="translate(168, 102)">
+                    <rect x="0" y="0" width="110" height="106" rx="12" fill="var(--tint)" stroke="var(--dreaming)" stroke-width="1.5"/>
+                    <text x="12" y="22" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--dreaming)">02 TROVE-DREAM</text>
+                    <text x="12" y="45" font-family="Newsreader, serif" font-size="16" fill="var(--ink)">Distill &amp;</text>
+                    <text x="12" y="64" font-family="Newsreader, serif" font-style="italic" font-size="16" fill="var(--dreaming)">Supersede</text>
+                    <text x="12" y="88" font-family="Geist Mono, monospace" font-size="8.8" fill="var(--ink-60)">Secret Guard ✓</text>
+                  </g>
+
+                  <!-- Stage 3: MEMORY GRAPH (Hexagons + Typed Edges) -->
+                  <g transform="translate(324, 62)">
+                    <polygon points="44,12 76,30 76,66 44,84 12,66 12,30" fill="var(--brain-bg)" stroke="var(--cobalt)" stroke-width="1.6"/>
+                    <text x="44" y="46" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="var(--blue)">DECISION</text>
+                    <text x="44" y="59" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" fill="var(--ink-60)">v2 · HEAD</text>
+                  </g>
+                  <g transform="translate(324, 152)">
+                    <polygon points="44,12 76,30 76,66 44,84 12,66 12,30" fill="var(--bg)" stroke="var(--ok)" stroke-width="1.6"/>
+                    <text x="44" y="46" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="var(--ok)">EXTENDS</text>
+                    <text x="44" y="59" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" fill="var(--ink-60)">L0–L5 PPR</text>
+                  </g>
+
+                  <!-- Stage 4: CONTEXT PACK -->
+                  <g transform="translate(456, 108)">
+                    <rect x="0" y="0" width="84" height="94" rx="10" fill="var(--ink)" stroke="var(--ink)"/>
+                    <text x="10" y="22" font-family="Geist Mono, monospace" font-size="9" fill="var(--blue-ice)">04 PACK</text>
+                    <text x="10" y="46" font-family="Geist, sans-serif" font-weight="600" font-size="12.5" fill="var(--bg)">Context</text>
+                    <text x="10" y="64" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--bg)" opacity="0.82">2,000 tok</text>
+                    <text x="10" y="81" font-family="Geist Mono, monospace" font-size="9" fill="var(--blue-ice)">14 ms · RRF</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="plate-hot-readout">
+                <span data-plate-stage>Move cursor across matrix to inspect pipeline stages</span>
+                <span data-plate-readout>CELL [06, 03] · RRF 0.872</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TRUST / KPI EDITORIAL STRIP -->
+        <section class="kpi-strip" aria-label="Measured Metrics">
+          <div class="kpi-grid">
+            <div class="kpi-cell">
+              <div class="kpi-val">14<span>ms</span></div>
+              <div class="kpi-label">Local BM25 + FTS5 recall</div>
+              <div class="kpi-meta">SQLite WAL · zero network</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-val">84.5<span>%</span></div>
+              <div class="kpi-label">Prompt token reduction</div>
+              <div class="kpi-meta">Progressive L0–L5 packing</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-val">5<span> edges</span></div>
+              <div class="kpi-label">Typed memory graph lineage</div>
+              <div class="kpi-meta">updates · extends · derives</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-val">0<span> cloud</span></div>
+              <div class="kpi-label">Sign-in or telemetry required</div>
+              <div class="kpi-meta">127.0.0.1:7370 + stdio MCP</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3-COLUMN EDITORIAL PILLARS -->
+        <section id="pillars" class="section">
+          <div class="section-inner">
+            <div class="section-head">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> Architecture Philosophy</div>
+              <h2 class="section-h2">Built like a <em>database</em>, feels like a living notebook.</h2>
+              <p class="lead">
+                Vector buckets forget why decisions changed. Trove models documents and atomic memories as a versioned graph so agents always retrieve the current truth, never superseded noise.
+              </p>
+            </div>
+
+            <div class="pillars-grid">
+              <article class="pillar">
+                <span class="pillar-num">01 // LAYERED GRAPH</span>
+                <h3>Documents as rectangles. Memories as hexagons.</h3>
+                <p>
+                  Every ADR, PR diff, or chat transcript stays intact as a citable document while atomic facts, preferences, decisions, conventions, and gotchas crystallize into hexagonal memory nodes linked by typed edges.
+                </p>
+                <div class="pillar-tags">
+                  <span class="badge">SQLite WAL</span>
+                  <span class="badge">L0–L5 Layers</span>
+                  <span class="badge">MIT Core</span>
+                </div>
+              </article>
+
+              <article class="pillar">
+                <span class="pillar-num">02 // HYBRID RRF</span>
+                <h3>Lexical precision fused with semantic &amp; graph recall.</h3>
+                <p>
+                  Reciprocal Rank Fusion merges FTS5 BM25 exact symbol hits, char-trigram vector cosine similarity, Personalized PageRank centrality, and recency—then packs the result to fit your exact token budget.
+                </p>
+                <div class="pillar-tags">
+                  <span class="badge badge-blue">FTS5 BM25</span>
+                  <span class="badge badge-blue">Trigram Vec</span>
+                  <span class="badge badge-blue">PPR Graph</span>
+                </div>
+              </article>
+
+              <article class="pillar">
+                <span class="pillar-num">03 // TROVE-DREAM</span>
+                <h3>Atomic supersession &amp; human-gated derivations.</h3>
+                <p>
+                  When architecture evolves, Trove links an <code>updates</code> edge from v2 to v1, dims the stale node, preserves the full revision diff, and proposes higher-order <code>derives</code> insights for review.
+                </p>
+                <div class="pillar-tags">
+                  <span class="badge badge-dreaming">Dreaming</span>
+                  <span class="badge badge-ok">Secret Guard</span>
+                  <span class="badge">Revision Diff</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ASYMMETRIC BENTO GRID WITH TINTED TROVE BRAIN -->
+        <section id="brain" class="section" style="background:var(--page);">
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot dreaming"></span> Memory Intelligence</div>
+                <h2 class="section-h2">Always-on <em>Trove Brain</em> for every agent session.</h2>
+              </div>
+              <a href="/app/#profile" class="btn">Inspect Live Profile Brain →</a>
+            </div>
+
+            <div class="bento-grid">
+              <!-- Tinted Trove Brain Hero Bento -->
+              <article class="bento-card span-7 is-brain has-grain">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                  <span class="badge badge-blue">TROVE BRAIN // ALWAYS-ON PROFILE</span>
+                  <span class="mono" style="font-size:11px;color:var(--blue);">AUTO-SYNTHESIZED</span>
+                </div>
+                <h3>Static facts, dynamic context, and topical buckets—injected in 1.2k tokens.</h3>
+                <p>
+                  Instead of re-explaining your conventions on every turn, Trove continuously distills active memories into stable static facts, recent sprint context, and structured preference/decision/convention/goal buckets.
+                </p>
+                <div class="brain-preview">
+                  <div class="brain-node">
+                    <div class="brain-node-head"><span>STATIC FACT</span><span>conf 0.98</span></div>
+                    <div class="brain-node-text">SQLite WAL + FTS5 serves lock-free MCP reads alongside indexing.</div>
+                  </div>
+                  <div class="brain-node">
+                    <div class="brain-node-head"><span>CONVENTION</span><span>Secret Guard</span></div>
+                    <div class="brain-node-text">Every write &amp; handoff passes credential regex + entropy redaction.</div>
+                  </div>
+                  <div class="brain-node">
+                    <div class="brain-node-head"><span>PREFERENCE</span><span>--provider none</span></div>
+                    <div class="brain-node-text">Offline by default; zero sign-in, zero telemetry, loopback :7370.</div>
+                  </div>
+                  <div class="brain-node">
+                    <div class="brain-node-head"><span style="color:var(--dreaming);">DERIVES</span><span>Dreaming</span></div>
+                    <div class="brain-node-text">Progressive L0–L5 packing trims agent context spend by 84.5%.</div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Secret Guard Card -->
+              <article class="bento-card span-5">
+                <span class="badge badge-ok">SECURITY BOUNDARY</span>
+                <h3>Secret Guard at the write boundary.</h3>
+                <p>
+                  Credentials never touch disk or leave your laptop. Secret Guard scans every <code>trove_remember</code>, <code>trove_supersede</code>, <code>trove ask</code>, and <code>trove ship</code> payload for API keys, PEM blocks, JWTs, and high-entropy tokens.
+                </p>
+                <div style="margin-top:auto;padding:12px 14px;border-radius:10px;background:var(--bg-1);border:1px solid var(--rule);font-family:var(--font-mono);font-size:11.5px;color:var(--ink-86);">
+                  <div style="color:var(--err);">- sk-proj-9a8f...REDACTED</div>
+                  <div style="color:var(--ok);">+ [SECRET_GUARD::OPENAI_KEY_STRIPPED]</div>
+                </div>
+              </article>
+
+              <!-- Interactive Studio Preview Card -->
+              <article class="bento-card span-5">
+                <span class="badge badge-dreaming">ZERO-SIGN-IN STUDIO</span>
+                <h3>Inspect the entire graph in your browser or inside <code>trove serve</code>.</h3>
+                <p>
+                  Switch between Console dot-grid and Consumer cluster views, trace parent/child/sibling lineage, diff superseded revisions, and test Hybrid RRF scoring interactively right now.
+                </p>
+                <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
+                  <a href="/app/#graph" class="btn btn-primary btn-sm">Open Graph View</a>
+                  <a href="/app/#recall" class="btn btn-sm">Recall Workbench</a>
+                </div>
+              </article>
+
+              <!-- MCP & Protocol Card -->
+              <article class="bento-card span-7">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span class="badge">MODEL CONTEXT PROTOCOL</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">stdio + POST 127.0.0.1:7370/api/mcp</span>
+                </div>
+                <h3>Five focused MCP tools for Claude Code, Codex, Cursor, and Dexter.</h3>
+                <p>
+                  Read-only discovery (<code>trove_query</code>, <code>trove_node</code>, <code>trove_stats</code>) paired with Secret-Guard-protected writes (<code>trove_remember</code>, <code>trove_supersede</code>). Published with a verifiable server card at <code>/.well-known/mcp/server-card.json</code>.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;">
+                  <span class="badge badge-blue">trove_query</span>
+                  <span class="badge badge-blue">trove_node</span>
+                  <span class="badge badge-blue">trove_stats</span>
+                  <span class="badge badge-ok">trove_remember</span>
+                  <span class="badge badge-dreaming">trove_supersede</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- INTERACTIVE BENCHMARKS & ANIMATED COSTCURVE -->
+        <section id="benchmarks" class="section">
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot"></span> Measured Evaluation</div>
+                <h2 class="section-h2">Token cost curve &amp; <em>honest</em> recall baselines.</h2>
+                <p class="lead" data-bench-subtitle style="margin-top:10px;">
+                  Cumulative prompt tokens across 24 coding turns on a 65k-LOC Rust + TypeScript monorepo.
+                </p>
+              </div>
+
+              <!-- Keyboard-Accessible Sliding Pill Tablist -->
+              <div class="tab-pill-bar" role="tablist" aria-label="Benchmark scenario" data-bench-tabs>
+                <div class="tab-pill-indicator" aria-hidden="true"></div>
+                <button type="button" class="tab-pill-btn" role="tab" aria-selected="true" data-bench-key="session">Coding Session</button>
+                <button type="button" class="tab-pill-btn" role="tab" aria-selected="false" data-bench-key="hybrid">Hybrid RRF</button>
+                <button type="button" class="tab-pill-btn" role="tab" aria-selected="false" data-bench-key="longHorizon">Long Horizon</button>
+              </div>
+            </div>
+
+            <div class="bench-panel">
+              <!-- Animated CostCurve SVG -->
+              <div class="cost-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <div class="eyebrow">Cumulative Context Tokens (Naive vs Trove)</div>
+                  <div style="display:flex;gap:10px;align-items:center;">
+                    <span class="badge badge-ok">Saved <strong data-bench-saving>84.5%</strong></span>
+                    <span class="badge badge-blue" data-bench-latency>14 ms</span>
+                    <span class="badge" data-bench-recall>0.812 R@5</span>
+                  </div>
+                </div>
+
+                <svg class="cost-svg" viewBox="0 0 540 250" data-cost-curve-svg role="img" aria-label="Animated cost curve comparing naive full-file token dump versus Trove budgeted recall">
+                  <defs>
+                    <linearGradient id="deltaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--cobalt)" stop-opacity="0.22"/>
+                      <stop offset="100%" stop-color="var(--cobalt)" stop-opacity="0.03"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Horizontal Gridlines -->
+                  <line x1="48" y1="22" x2="520" y2="22" stroke="var(--rule)" stroke-dasharray="3 4"/>
+                  <line x1="48" y1="119" x2="520" y2="119" stroke="var(--rule)" stroke-dasharray="3 4"/>
+                  <line x1="48" y1="216" x2="520" y2="216" stroke="var(--rule-2)"/>
+
+                  <!-- Y Axis Labels -->
+                  <text x="40" y="26" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55" data-curve-ymax>400k</text>
+                  <text x="40" y="123" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55" data-curve-ymid>200k</text>
+                  <text x="40" y="219" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55">0</text>
+
+                  <!-- Shaded Delta Band -->
+                  <path data-curve-band d="" fill="url(#deltaGrad)"/>
+                  <!-- Naive Dump Series -->
+                  <path data-curve-naive d="" fill="none" stroke="var(--ink-45)" stroke-width="2" stroke-dasharray="5 4"/>
+                  <!-- Trove Budgeted Series -->
+                  <path data-curve-trove d="" fill="none" stroke="var(--cobalt)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Data Point Dots -->
+                  <g data-curve-dots></g>
+                  <!-- X Axis Labels -->
+                  <g data-curve-xaxis font-family="Geist Mono, monospace"></g>
+                </svg>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:11px;color:var(--ink-60);flex-wrap:wrap;gap:8px;">
+                  <span>— Dashed: Naive full-file context dump &nbsp;|&nbsp; <strong style="color:var(--blue);">Solid: Trove budgeted recall</strong></span>
+                  <a href="/benchmarks/" style="color:var(--blue);">Full methodology &amp; S4 baseline →</a>
+                </div>
+              </div>
+
+              <!-- Retrieval Metrics Table -->
+              <div class="bench-table-card">
+                <div class="eyebrow">Per-Class Retrieval Breakdown</div>
+                <div style="overflow-x:auto;">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Class</th>
+                        <th class="num">n</th>
+                        <th class="num">R@1</th>
+                        <th class="num">R@3</th>
+                        <th class="num">R@5</th>
+                        <th class="num">MRR</th>
+                        <th class="num">nDCG@5</th>
+                      </tr>
+                    </thead>
+                    <tbody data-bench-tbody></tbody>
+                  </table>
+                </div>
+                <p style="margin:auto 0 0;font-size:12.5px;color:var(--ink-60);line-height:1.55;">
+                  Reproducible locally via <code>cargo test -p trove-retrieve --test eval -- --nocapture</code>. Baseline fixture published verbatim in <code>evals/BASELINE.md</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCROLL-TRIGGERED OBSIDIAN-NIGHT DEPLOYMENT + NAVIER-STOKES FLUID ASCII CANVASES -->
+        <section id="deployment" class="night-zone" data-night>
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot"></span> Obsidian Night // Deployment Topologies</div>
+                <h2 class="section-h2">Deploy where your code <em>actually</em> lives.</h2>
+                <p class="lead" style="margin-top:10px;">
+                  Move your cursor through each 48×48 Navier-Stokes fluid canvas. Every Trove topology compiles from the same zero-dependency Rust core—from a single laptop binary to air-gapped defense VPCs.
+                </p>
+              </div>
+              <a href="/docs/#self-hosting" class="btn">Deployment Guide →</a>
+            </div>
+
+            <div class="fluid-grid">
+              <!-- Card 1: Local Binary -->
+              <article class="fluid-card has-grain">
+                <div class="fluid-stage">
+                  <span class="fluid-stage-badge">01 // LOCAL BINARY · SQLITE WAL</span>
+                  <canvas data-fluid-preset="local-binary" aria-label="Interactive Navier-Stokes fluid ASCII visualization for Local Binary deployment"></canvas>
+                </div>
+                <div class="fluid-card-body">
+                  <h3>Local Binary</h3>
+                  <p>
+                    Single compiled Rust binary + SQLite WAL vault under <code>.trove/</code>. Zero Docker, zero background daemon, zero network calls. Loopback HTTP on <code>127.0.0.1:7370</code> when you want live Studio sync.
+                  </p>
+                  <div class="fluid-specs">
+                    <span>~9 MB binary</span>
+                    <span>•</span>
+                    <span>0 egress</span>
+                    <span>•</span>
+                    <span>stdio MCP</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Card 2: Sync Mesh -->
+              <article class="fluid-card has-grain">
+                <div class="fluid-stage">
+                  <span class="fluid-stage-badge">02 // E2EE PEER SYNC MESH</span>
+                  <canvas data-fluid-preset="sync-mesh" aria-label="Interactive Navier-Stokes fluid ASCII visualization for Sync Mesh deployment"></canvas>
+                </div>
+                <div class="fluid-card-body">
+                  <h3>Encrypted Sync Mesh</h3>
+                  <p>
+                    HLC-ordered causal CRDT deltas encrypted end-to-end with XChaCha20-Poly1305. Sync your engineering graph seamlessly across macOS, iOS, Android, Linux, and Windows with zero plaintext cloud indexing.
+                  </p>
+                  <div class="fluid-specs">
+                    <span>XChaCha20</span>
+                    <span>•</span>
+                    <span>CRDT deltas</span>
+                    <span>•</span>
+                    <span>Multi-device</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Card 3: Air-Gapped VPC -->
+              <article class="fluid-card has-grain">
+                <div class="fluid-stage">
+                  <span class="fluid-stage-badge">03 // AIR-GAPPED VPC &amp; ON-PREM</span>
+                  <canvas data-fluid-preset="air-gapped" aria-label="Interactive Navier-Stokes fluid ASCII visualization for Air-Gapped VPC deployment"></canvas>
+                </div>
+                <div class="fluid-card-body">
+                  <h3>Air-Gapped VPC</h3>
+                  <p>
+                    Run <code>trove serve</code> inside isolated VPCs or SCIF environments with embedded static HQ Studio, mandatory Secret Guard enforcement, deterministic audit trails, and optional local Ollama dreaming.
+                  </p>
+                  <div class="fluid-specs">
+                    <span>Zero external DNS</span>
+                    <span>•</span>
+                    <span>Audit log</span>
+                    <span>•</span>
+                    <span>Local LLM opt-in</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- SDK & PROTOCOL CODE SWITCHER -->
+        <section class="section">
+          <div class="section-inner">
+            <div class="section-head">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> Surfaces &amp; SDKs</div>
+              <h2 class="section-h2">One Rust core. <em>Six</em> idiomatic surfaces.</h2>
+            </div>
+
+            <div class="code-shell">
+              <div class="code-head">
+                <div class="code-tabs" role="tablist" aria-label="SDK Surface">
+                  <button type="button" class="code-tab" role="tab" aria-selected="true" data-sdk-tab="cli">CLI</button>
+                  <button type="button" class="code-tab" role="tab" aria-selected="false" data-sdk-tab="mcp">MCP</button>
+                  <button type="button" class="code-tab" role="tab" aria-selected="false" data-sdk-tab="rust">Rust</button>
+                  <button type="button" class="code-tab" role="tab" aria-selected="false" data-sdk-tab="swift">Swift</button>
+                  <button type="button" class="code-tab" role="tab" aria-selected="false" data-sdk-tab="kotlin">Kotlin</button>
+                  <button type="button" class="code-tab" role="tab" aria-selected="false" data-sdk-tab="rest">REST</button>
+                </div>
+                <button type="button" class="btn btn-sm" data-copy-target="sdk-code-display" data-copy="copy">Copy Snippet</button>
+              </div>
+              <pre class="code-pre"><code id="sdk-code-display"></code></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- NATIVE APPS SHOWCASE -->
+        <section id="native-apps" class="section" style="background:var(--page);">
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot ok"></span> Cross-Platform Native Suite</div>
+                <h2 class="section-h2">Native craft on <em>every</em> device you think on.</h2>
+              </div>
+              <a href="/apps/" class="btn">All Platforms &amp; Checksums →</a>
+            </div>
+
+            <div class="apps-grid">
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-ok">SHIPPED · ARM64</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">macOS 14+</span>
+                </div>
+                <h3>Trove for macOS</h3>
+                <p>Native SwiftUI app with bundled <code>trove-mcp</code> stdio server, loopback <code>:7370</code> HTTP API, menu bar quick-capture, and one-click Claude Code setup.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/downloads/Trove-macOS-arm64.zip" class="btn btn-primary btn-sm">Download .zip</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-blue">SWIFTUI + XCFRAMEWORK</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">iOS / iPadOS</span>
+                </div>
+                <h3>Trove for iOS &amp; iPadOS</h3>
+                <p>Share Sheet capture from Safari, PDFs, and notes straight into your encrypted local SQLite graph with offline hybrid recall and haptic graph navigation.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/apps/#ios" class="btn btn-sm">View Details</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-dreaming">COMPOSE + RUST JNI</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Android 12+</span>
+                </div>
+                <h3>Trove for Android</h3>
+                <p>Jetpack Compose native client backed directly by compiled Rust <code>trove-core</code> via JNI—identical BM25 + trigram RRF ranking on-device.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/apps/#android" class="btn btn-sm">View Details</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge">APPIMAGE · DEB · RPM</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">x86_64 / arm64</span>
+                </div>
+                <h3>Trove for Linux</h3>
+                <p>Native desktop build + static musl CLI binary designed for Wayland/X11 workstations, SSH devboxes, and headless CI pipelines.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/apps/#linux" class="btn btn-sm">Install Guide</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge">MSI · EXE · WINGET</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Windows 11</span>
+                </div>
+                <h3>Trove for Windows</h3>
+                <p>Signed native desktop app and PowerShell-friendly CLI binary with full WSL2 interoperability over loopback <code>127.0.0.1:7370</code>.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/apps/#windows" class="btn btn-sm">Install Guide</a>
+                </div>
+              </article>
+
+              <article class="app-card">
+                <div class="app-card-top">
+                  <span class="badge badge-ok">OPEN SOURCE · MIT</span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Rust CLI + MCP</span>
+                </div>
+                <h3>CLI &amp; Claude Code Plugin</h3>
+                <p>Install via <code>install.sh</code> or <code>/plugin marketplace add anishfyi/trove</code> for instant <code>/trove:recall</code>, <code>/trove:remember</code>, and budgeted queries.</p>
+                <div style="margin-top:auto;padding-top:8px;">
+                  <a href="/docs/" class="btn btn-sm">Read Docs</a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- START BLOCK -->
+        <section class="section">
+          <div class="section-inner">
+            <div class="start-block has-grain">
+              <div style="max-width:58ch;display:flex;flex-direction:column;gap:12px;">
+                <div class="eyebrow"><span class="eyebrow-dot"></span> Start in 15 Seconds</div>
+                <h2 class="section-h2">Explore the Memory Studio right now—<em>no sign-in</em>.</h2>
+                <p class="lead">
+                  Launch the full interactive Memory Graph, test Hybrid RRF recall packing, and run Dreaming locally in your browser, or connect straight to <code>127.0.0.1:7370</code>.
+                </p>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="/app/" class="btn btn-lg btn-primary">Launch Trove Studio</a>
+                <a href="/docs/" class="btn btn-lg">Read Documentation</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="hq-footer">
+        <div>
+          <strong>Trove</strong> by <a href="https://velofy.co/" target="_blank" rel="noopener" style="text-decoration:underline;">Velofy</a> · MIT License · Zero telemetry
+        </div>
+        <div class="footer-links">
+          <a href="/app/">Studio</a>
+          <a href="/architecture/">Architecture</a>
+          <a href="/benchmarks/">Benchmarks</a>
+          <a href="/apps/">Apps</a>
+          <a href="/docs/">Docs</a>
+          <a href="/agents.md">agents.md</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/.well-known/mcp/server-card.json">MCP Card</a>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/js/landing.js"></script>
+</body>
+</html>

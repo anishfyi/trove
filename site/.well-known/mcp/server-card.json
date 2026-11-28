@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0",
+  "serverInfo": {
+    "name": "trove",
+    "title": "Trove — Local Repository Memory",
+    "version": "1.0.0",
+    "description": "Local-first repository and decision memory for coding agents: hybrid retrieval (FTS5 BM25, trigram vectors, Personalized PageRank, RRF) inside a token budget, with Secret Guard on every write.",
+    "vendor": "Velofy",
+    "homepage": "https://trove.velofy.co/",
+    "repository": "https://github.com/anishfyi/trove",
+    "license": "MIT"
+  },
+  "protocolVersion": "2024-11-05",
+  "authentication": {
+    "required": false,
+    "type": "none"
+  },
+  "transports": [
+    {
+      "type": "stdio",
+      "command": "/Applications/Trove.app/Contents/MacOS/trove-mcp",
+      "args": [],
+      "description": "stdio MCP server bundled with Trove.app for macOS (https://trove.velofy.co/mac/)."
+    },
+    {
+      "type": "http",
+      "url": "http://127.0.0.1:7370/api/mcp",
+      "description": "JSON-RPC 2.0 over HTTP POST on the loopback API, available while Trove.app is open."
+    }
+  ],
+  "capabilities": {
+    "tools": true
+  },
+  "tools": [
+    {
+      "name": "trove_query",
+      "description": "Run hybrid retrieval (FTS5 BM25 + character-trigram vectors + Personalized PageRank + RRF) over persistent repository and decision memory within a strict token budget (default 1200).",
+      "readOnly": true,
+      "required": ["query"]
+    },
+    {
+      "name": "trove_remember",
+      "description": "Persist a new memory or architectural decision with automatic Secret Guard scanning and redaction.",
+      "readOnly": false,
+      "required": ["label", "summary", "content"]
+    },
+    {
+      "name": "trove_supersede",
+      "description": "Supersede an existing memory node: marks the old node superseded, increments the revision and records a supersedes edge.",
+      "readOnly": false,
+      "required": ["old_id", "label", "summary", "content"]
+    },
+    {
+      "name": "trove_node",
+      "description": "Retrieve a specific memory node by ID.",
+      "readOnly": true,
+      "required": ["id"]
+    },
+    {
+      "name": "trove_stats",
+      "description": "Return current Trove memory statistics: nodes, edges, decisions, repos, queries, latency, tokens saved and secrets blocked.",
+      "readOnly": true,
+      "required": []
+    }
+  ],
+  "notes": "Call tools/list on the server for the exact JSON input schemas.",
+  "links": {
+    "studio": "https://trove.velofy.co/app/",
+    "docs": "https://trove.velofy.co/docs/",
+    "mac": "https://trove.velofy.co/mac/",
+    "install": "https://trove.velofy.co/install.sh",
+    "llms": "https://trove.velofy.co/llms.txt",
+    "agents": "https://trove.velofy.co/agents.md"
+  }
+}

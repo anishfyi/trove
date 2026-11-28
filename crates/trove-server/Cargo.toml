@@ -1,0 +1,20 @@
+[package]
+name = "trove-server"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["anishfyi"]
+description = "HTTP API, MCP-over-HTTP, backward-compatible Trove Library API, and embedded HQ Studio server for Trove"
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+trove-memory = { path = "../trove-memory" }
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }

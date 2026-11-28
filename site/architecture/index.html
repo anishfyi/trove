@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture — Trove Memory Engine</title>
+  <meta name="description" content="Deep walkthrough of Trove's Storage (SQLite WAL + FTS5), Hybrid Retrieval (BM25 + char-trigram + PPR + RRF), Dreaming & Supersession, Encrypted Sync Mesh, and Cross-Platform Rust FFI.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+</head>
+<body>
+  <div class="hq-shell">
+    <aside class="rail" aria-label="Primary Navigation">
+      <div>
+        <a href="/" class="rail-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M4 6h16M12 6v13M7 12h10"/></svg>
+          </span>
+          <span>Trove</span>
+          <span class="brand-sub">HQ</span>
+        </a>
+        <div class="rail-group-label">Overview</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="/"><span>Index</span><span class="rail-kbd">01</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span><span class="rail-kbd">APP</span></a>
+          <a class="rail-link is-active" href="/architecture/" aria-current="page"><span>Architecture</span><span class="rail-kbd">02</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span><span class="rail-kbd">03</span></a>
+          <a class="rail-link" href="/apps/"><span>Native Apps</span><span class="rail-kbd">04</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span><span class="rail-kbd">05</span></a>
+        </nav>
+        <div class="rail-group-label">Subsystems</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="#storage"><span>01 · Storage</span></a>
+          <a class="rail-link" href="#retrieval"><span>02 · Hybrid RRF</span></a>
+          <a class="rail-link" href="#dreaming"><span>03 · Dreaming</span></a>
+          <a class="rail-link" href="#sync"><span>04 · Sync &amp; Security</span></a>
+          <a class="rail-link" href="#ffi"><span>05 · Cross-Platform</span></a>
+        </nav>
+      </div>
+      <div class="rail-footer">
+        <div class="rail-status"><span class="eyebrow-dot ok"></span><span>SQLite WAL · Zero Cloud</span></div>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
+          <span>Surface</span><span class="mono" data-theme-label>Paper</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
+    <aside id="mobile-drawer" class="mobile-drawer">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <a href="/" class="rail-brand" style="padding:0;"><span class="brand-mark">T</span><span>Trove</span></a>
+          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
+        </div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="/"><span>Index</span></a>
+          <a class="rail-link" href="/app/"><span>Memory Studio</span></a>
+          <a class="rail-link is-active" href="/architecture/"><span>Architecture</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span></a>
+          <a class="rail-link" href="/apps/"><span>Native Apps</span></a>
+          <a class="rail-link" href="/docs/"><span>Documentation</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="hq-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <span class="topbar-crumb"><strong>trove.velofy.co</strong> / architecture</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false"><span class="mono" data-theme-label>Paper</span></button>
+          <a href="/app/" class="btn btn-sm btn-primary">Launch Studio</a>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero-section">
+          <div class="section-inner">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> System Architecture</div>
+            <h1 class="display-h1" style="margin-top:14px;max-width:19ch;">Five layers from <em>raw bytes</em> to budgeted recall.</h1>
+            <p class="lead" style="margin-top:18px;">
+              Trove separates immutable source documents from evolving hexagonal memories, indexes both locally in SQLite WAL, fuses lexical/semantic/graph rankings via RRF, and syncs across devices with end-to-end encrypted causal deltas.
+            </p>
+          </div>
+        </section>
+
+        <!-- 01 STORAGE -->
+        <section id="storage" class="section">
+          <div class="section-inner">
+            <div class="section-head">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> 01 // Storage Engine</div>
+              <h2 class="section-h2">Single-file SQLite WAL + hierarchical L0–L5 layers.</h2>
+            </div>
+
+            <div class="bento-grid">
+              <article class="bento-card span-7">
+                <span class="badge badge-blue">LAYERED REPRESENTATION</span>
+                <h3>Progressive abstraction instead of flat file dumps</h3>
+                <p>
+                  Both the open-source Rust CLI (<code>L1</code> symbols → <code>L5</code> history under <code>.trove/</code>) and Trove.app (<code>L0</code> architecture → <code>L4</code> decisions in <code>memory.sqlite</code>) maintain multi-resolution summaries so queries can zoom in only as far as the token budget allows.
+                </p>
+                <table class="data-table">
+                  <thead><tr><th>Layer</th><th>CLI (.trove/)</th><th>Trove.app (SQLite)</th><th>Role</th></tr></thead>
+                  <tbody>
+                    <tr><td class="mono">L0 / L4</td><td>Architecture</td><td>Architecture</td><td>Top-level system boundaries</td></tr>
+                    <tr><td class="mono">L1 / L3</td><td>Subsystems</td><td>Subsystems</td><td>Crate / service ownership maps</td></tr>
+                    <tr><td class="mono">L2</td><td>Module summaries</td><td>Modules</td><td>File-level invariants &amp; exports</td></tr>
+                    <tr><td class="mono">L3 / L1</td><td>AST Symbols</td><td>Symbols</td><td>Functions, structs, traits (Rust/TS/Py/Go/Bash)</td></tr>
+                    <tr><td class="mono">L4 / L5</td><td>Historical memory</td><td>Decisions &amp; Graph</td><td>Atomic hexagons + typed edges</td></tr>
+                  </tbody>
+                </table>
+              </article>
+
+              <article class="bento-card span-5 is-brain">
+                <span class="badge badge-ok">CONCURRENCY</span>
+                <h3>Lock-free MCP reads alongside indexing</h3>
+                <p>
+                  Configured with <code>journal_mode = WAL</code>, <code>synchronous = NORMAL</code>, and FTS5 porter stemming. Editors and MCP agents execute sub-15ms reads without waiting for background AST parsing or Dreaming passes.
+                </p>
+                <pre class="code-pre" style="border-radius:10px;border:1px solid var(--tint-stroke);margin-top:auto;"><code>PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+PRAGMA foreign_keys = ON;
+PRAGMA mmap_size = 268435456;</code></pre>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 HYBRID RETRIEVAL -->
+        <section id="retrieval" class="section" style="background:var(--page);">
+          <div class="section-inner">
+            <div class="section-head">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> 02 // Retrieval Pipeline</div>
+              <h2 class="section-h2">Hybrid Reciprocal Rank Fusion + <em>Budget Packing</em>.</h2>
+              <p class="lead">
+                Pure lexical BM25 misses paraphrases and why-questions; pure embeddings miss exact symbol identifiers. Trove scores every candidate across four orthogonal signals and fuses ranks via <code>Σ w / (k + rank)</code>.
+              </p>
+            </div>
+
+            <div class="pillars-grid">
+              <article class="pillar">
+                <span class="pillar-num">SIGNAL A // FTS5 BM25</span>
+                <h3>Exact identifier precision</h3>
+                <p>Matches symbol names, error codes, crate paths, and SQLite pragmas with inverted-index IDF weighting in single-digit milliseconds.</p>
+              </article>
+              <article class="pillar">
+                <span class="pillar-num">SIGNAL B // CHAR-TRIGRAM VECTORS</span>
+                <h3>Offline semantic resilience</h3>
+                <p>Zero-dependency character n-gram cosine similarity catches synonyms, partial identifiers, and morphological variants without requiring an embedding API.</p>
+              </article>
+              <article class="pillar">
+                <span class="pillar-num">SIGNAL C+D // PPR + RECENCY</span>
+                <h3>Graph authority &amp; freshness</h3>
+                <p>Personalized PageRank elevates well-cited decisions while temporal decay and <code>updates</code> edges automatically suppress superseded facts.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03 DREAMING & SUPERSESSION -->
+        <section id="dreaming" class="section">
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot dreaming"></span> 03 // Trove-Dream</div>
+                <h2 class="section-h2">Atomic supersession &amp; typed graph lineage.</h2>
+              </div>
+              <a href="/app/#dream" class="btn btn-primary">Try Ingest &amp; Dream →</a>
+            </div>
+            <div class="bento-grid">
+              <article class="bento-card span-6">
+                <span class="badge badge-blue">FIVE TYPED EDGES</span>
+                <h3>Every edge encodes epistemic meaning</h3>
+                <p><code>updates</code> marks an older version superseded while preserving its diff. <code>extends</code> adds nuance. <code>derives</code> captures synthesized cross-memory rules. <code>contradicts</code> flags unresolved conflicts. <code>references</code> links memories back to source documents.</p>
+              </article>
+              <article class="bento-card span-6">
+                <span class="badge badge-dreaming">HUMAN-GATED DERIVATIONS</span>
+                <h3>Inspectable, reversible synthesis</h3>
+                <p>Higher-order patterns extracted during Dreaming land in a pending queue before becoming active profile rules—keeping your team's memory graph deterministic, auditable, and free of hallucinated drift.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 04 SYNC & SECURITY (NIGHT ZONE) -->
+        <section id="sync" class="night-zone" data-night>
+          <div class="section-inner">
+            <div class="section-head">
+              <div class="eyebrow"><span class="eyebrow-dot"></span> 04 // Security &amp; Sync Boundary</div>
+              <h2 class="section-h2">Secret Guard + Encrypted Peer Sync Mesh.</h2>
+              <p class="lead">
+                Every write path passes through Secret Guard redaction. Multi-device sync ships only XChaCha20-Poly1305 encrypted HLC CRDT deltas—so relays never see plaintext code or memories.
+              </p>
+            </div>
+            <div class="bento-grid">
+              <article class="bento-card span-4">
+                <span class="badge badge-ok">LOOPBACK ONLY</span>
+                <h3>127.0.0.1:7370</h3>
+                <p>Local HTTP and MCP endpoints bind exclusively to loopback by default, refusing remote sockets unless explicitly configured for VPC deployment.</p>
+              </article>
+              <article class="bento-card span-4">
+                <span class="badge badge-err">SECRET GUARD</span>
+                <h3>Pre-commit redaction</h3>
+                <p>Scans for OpenAI/Anthropic keys, AWS credentials, private PEM keys, bearer tokens, and high-entropy secrets before writing to SQLite or sending to optional providers.</p>
+              </article>
+              <article class="bento-card span-4">
+                <span class="badge badge-blue">CRDT DELTAS</span>
+                <h3>Conflict-safe mesh</h3>
+                <p>Concurrent edits on macOS and iOS converge deterministically; divergent truth claims surface as explicit <code>contradicts</code> edges in Studio.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 CROSS-PLATFORM FFI -->
+        <section id="ffi" class="section">
+          <div class="section-inner">
+            <div class="section-head section-head-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot"></span> 05 // Cross-Platform Core</div>
+                <h2 class="section-h2">One Rust crate graph across <em>five</em> operating systems.</h2>
+                <p class="lead" style="margin-top:10px;">
+                  <code>trove-core</code>, <code>trove-index</code>, <code>trove-retrieve</code>, and <code>trove-redact</code> compile natively to macOS/iOS via XCFramework, Android via JNI, and Linux/Windows via static binaries—guaranteeing bit-identical ranking math everywhere.
+                </p>
+              </div>
+              <a href="/apps/" class="btn">Explore Native Apps →</a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="hq-footer">
+        <div><strong>Trove</strong> by Velofy · MIT License</div>
+        <div class="footer-links">
+          <a href="/">Home</a><a href="/app/">Studio</a><a href="/benchmarks/">Benchmarks</a><a href="/apps/">Apps</a><a href="/docs/">Docs</a>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/landing.js"></script>
+</body>
+</html>

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trove Studio — Interactive Memory Graph &amp; Hybrid Recall Workbench</title>
+  <meta name="description" content="Zero-sign-in browser workspace for Trove: interactive hexagonal/document Memory Graph, Hybrid RRF Recall Workbench, Always-On Profile Brain, and Ingest & Dream Studio.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+</head>
+<body>
+  <div class="hq-shell studio-shell">
+    <!-- Fixed Editorial Left Rail -->
+    <aside class="rail" aria-label="Studio Navigation">
+      <div>
+        <a href="/" class="rail-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+              <path d="M4 6h16M12 6v13M7 12h10"/>
+            </svg>
+          </span>
+          <span>Trove</span>
+          <span class="brand-sub">STUDIO</span>
+        </a>
+
+        <div class="rail-group-label">Workspace</div>
+        <nav class="rail-nav">
+          <button type="button" class="rail-link is-active" data-studio-view="graph" aria-current="page">
+            <span>Memory Graph</span>
+            <span class="rail-kbd" id="count-graph">16</span>
+          </button>
+          <button type="button" class="rail-link" data-studio-view="memories">
+            <span>Memories &amp; Books</span>
+            <span class="rail-kbd" id="count-memories">11</span>
+          </button>
+          <button type="button" class="rail-link" data-studio-view="recall">
+            <span>Hybrid Recall</span>
+            <span class="rail-kbd">RRF</span>
+          </button>
+          <button type="button" class="rail-link" data-studio-view="profile">
+            <span>Profile Brain</span>
+            <span class="rail-kbd">LIVE</span>
+          </button>
+          <button type="button" class="rail-link" data-studio-view="dream">
+            <span>Ingest &amp; Dream</span>
+            <span class="rail-kbd" id="count-dream">2</span>
+          </button>
+        </nav>
+
+        <div class="rail-group-label">HQ Site</div>
+        <nav class="rail-nav">
+          <a class="rail-link" href="/"><span>← Home</span></a>
+          <a class="rail-link" href="/architecture/"><span>Architecture</span></a>
+          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span></a>
+          <a class="rail-link" href="/docs/"><span>Docs</span></a>
+        </nav>
+      </div>
+
+      <div class="rail-footer">
+        <div class="rail-status" id="studio-rail-status">
+          <span class="eyebrow-dot"></span>
+          <span>Local Browser Vault</span>
+        </div>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
+          <span>Surface</span>
+          <span class="mono" data-theme-label>Paper</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
+    <aside id="mobile-drawer" class="mobile-drawer" aria-label="Studio Mobile Navigation">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <a href="/" class="rail-brand" style="padding:0;">
+            <span class="brand-mark">T</span>
+            <span>Trove Studio</span>
+          </a>
+          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
+        </div>
+        <nav class="rail-nav">
+          <button type="button" class="rail-link is-active" data-studio-view="graph"><span>Memory Graph</span></button>
+          <button type="button" class="rail-link" data-studio-view="memories"><span>Memories &amp; Books</span></button>
+          <button type="button" class="rail-link" data-studio-view="recall"><span>Hybrid Recall</span></button>
+          <button type="button" class="rail-link" data-studio-view="profile"><span>Profile Brain</span></button>
+          <button type="button" class="rail-link" data-studio-view="dream"><span>Ingest &amp; Dream</span></button>
+          <a class="rail-link" href="/"><span>← Back to Site</span></a>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Studio Column -->
+    <div class="studio-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Studio Menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <span class="topbar-crumb"><strong>Trove Studio</strong> / <span id="studio-view-crumb">Memory Graph</span></span>
+        </div>
+        <div class="topbar-actions">
+          <span id="studio-conn-badge" class="badge badge-blue">
+            <span class="eyebrow-dot"></span> In-Browser Engine
+          </span>
+          <button type="button" class="btn btn-sm" id="studio-reconnect-btn" title="Probe 127.0.0.1:7370/api/health">Sync Check</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false">
+            <span class="mono" data-theme-label>Paper</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="studio-workspace">
+        <!-- VIEW 1: MEMORY GRAPH -->
+        <section id="view-graph" class="studio-view is-active" aria-label="Memory Graph View">
+          <div class="graph-layout">
+            <div class="graph-stage-wrap">
+              <!-- Floating Graph Toolbar -->
+              <div class="graph-toolbar">
+                <div class="graph-toolbar-group" role="group" aria-label="Canvas mode and namespace">
+                  <button type="button" class="filter-chip is-on" data-graph-mode="console">Console Grid</button>
+                  <button type="button" class="filter-chip" data-graph-mode="consumer">Consumer Clusters</button>
+                  <select id="graph-ns-select" class="select" style="padding:4px 8px;font-size:11.5px;font-family:var(--font-mono);" aria-label="Namespace filter"></select>
+                </div>
+
+                <div class="graph-toolbar-group" role="group" aria-label="Edge type filters">
+                  <button type="button" class="filter-chip is-on" data-edge-filter="updates"><span class="chip-swatch" style="background:var(--cobalt);"></span>updates</button>
+                  <button type="button" class="filter-chip is-on" data-edge-filter="extends"><span class="chip-swatch" style="background:var(--ok);"></span>extends</button>
+                  <button type="button" class="filter-chip is-on" data-edge-filter="derives"><span class="chip-swatch" style="background:var(--dreaming);"></span>derives</button>
+                  <button type="button" class="filter-chip is-on" data-edge-filter="contradicts"><span class="chip-swatch" style="background:var(--err);"></span>contradicts</button>
+                  <button type="button" class="filter-chip is-on" data-edge-filter="references"><span class="chip-swatch" style="background:var(--ink-45);"></span>references</button>
+                </div>
+
+                <div class="graph-toolbar-group" role="group" aria-label="Visibility and zoom">
+                  <button type="button" class="filter-chip is-on" id="toggle-superseded">Superseded</button>
+                  <button type="button" class="filter-chip" id="toggle-forgotten">Forgotten</button>
+                  <button type="button" class="filter-chip" id="graph-zoom-in" title="Zoom in">+</button>
+                  <button type="button" class="filter-chip" id="graph-zoom-out" title="Zoom out">−</button>
+                  <button type="button" class="filter-chip" id="graph-fit-btn" title="Fit to view (F)">Fit</button>
+                </div>
+              </div>
+
+              <canvas id="studio-graph-canvas"></canvas>
+
+              <div class="graph-legend">
+                <span>▭ Document</span>
+                <span>⬡ Memory Hexagon</span>
+                <span>Drag nodes · Scroll zoom · Arrows / Enter</span>
+              </div>
+            </div>
+
+            <!-- Node Inspector Drawer -->
+            <aside class="inspector-drawer" aria-label="Selected node inspector">
+              <div id="graph-inspector-body"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- VIEW 2: MEMORIES & BOOKS -->
+        <section id="view-memories" class="studio-view" aria-label="Memories and Books View">
+          <div class="studio-pad">
+            <div class="studio-controls-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot"></span> Vault Collection</div>
+                <h1 class="section-h2" style="font-size:2rem;margin-top:4px;">Memories &amp; Books</h1>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="mem-search-input" class="input" type="search" placeholder="Filter title, content, tags…" aria-label="Filter memories">
+                <select id="mem-ns-select" class="select" aria-label="Filter namespace"></select>
+                <select id="mem-class-select" class="select" aria-label="Filter memory class">
+                  <option value="all">All classes</option>
+                  <option value="fact">Fact</option>
+                  <option value="decision">Decision</option>
+                  <option value="preference">Preference</option>
+                  <option value="convention">Convention</option>
+                  <option value="gotcha">Gotcha</option>
+                  <option value="episode">Episode</option>
+                  <option value="reference">Reference / Doc</option>
+                </select>
+                <div class="graph-toolbar-group" style="position:static;">
+                  <button type="button" class="filter-chip is-on" data-mem-layout="grid">Grid</button>
+                  <button type="button" class="filter-chip" data-mem-layout="list">List</button>
+                  <button type="button" class="filter-chip" data-mem-layout="table">Table</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="memories-split">
+              <div id="memories-collection"></div>
+              <aside id="memories-side-peek" class="peek-panel" aria-label="Side-peek reader"></aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: HYBRID RECALL WORKBENCH -->
+        <section id="view-recall" class="studio-view" aria-label="Hybrid Recall Workbench">
+          <div class="studio-pad">
+            <div class="studio-controls-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot"></span> Real BM25 + Char-Trigram Vector + Graph RRF</div>
+                <h1 class="section-h2" style="font-size:2rem;margin-top:4px;">Hybrid Recall Workbench</h1>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <div class="graph-toolbar-group" style="position:static;">
+                  <button type="button" class="filter-chip is-on" data-recall-mode="hybrid">Hybrid</button>
+                  <button type="button" class="filter-chip" data-recall-mode="memories">Memories</button>
+                  <button type="button" class="filter-chip" data-recall-mode="chunks">Chunks / Docs</button>
+                </div>
+                <select id="recall-ns-select" class="select" aria-label="Recall namespace"></select>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:end;padding:18px;border-radius:14px;background:var(--bg-1);border:1px solid var(--rule-2);">
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <label for="recall-query-input" class="eyebrow">Query Prompt</label>
+                <input id="recall-query-input" class="input" type="text" placeholder="Ask why a decision was made, or search symbols…">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="badge" data-recall-preset="why sqlite wal locking fts5">why sqlite wal</button>
+                  <button type="button" class="badge" data-recall-preset="secret guard credentials mcp">secret guard</button>
+                  <button type="button" class="badge" data-recall-preset="level major gotcha hybrid rrf">level-major gotcha</button>
+                  <button type="button" class="badge" data-recall-preset="swift kotlin ffi sync encryption">ffi &amp; sync</button>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11.5px;">
+                  <span>Character Budget</span>
+                  <strong id="recall-budget-val">3,600 chars</strong>
+                </div>
+                <input id="recall-budget-slider" type="range" min="512" max="16000" step="128" value="3600" aria-label="Character budget">
+                <div class="mono" style="font-size:10.5px;color:var(--ink-45);display:flex;justify-content:space-between;">
+                  <span>512</span><span>8,000</span><span>16,000</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="recall-layout">
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div class="eyebrow">Ranked Evidence &amp; RRF Breakdown</div>
+                <div id="recall-hits-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+              </div>
+
+              <div class="code-shell" style="position:sticky;top:calc(var(--topbar-h) + 20px);">
+                <div class="code-head">
+                  <div>
+                    <div class="eyebrow" style="color:var(--ink);">Assembled Context Pack</div>
+                    <div id="recall-pack-stats" class="mono" style="font-size:11px;color:var(--ink-60);margin-top:2px;"></div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" data-copy-target="recall-context-pack" data-copy="pack">Copy Context Pack</button>
+                </div>
+                <pre class="code-pre" style="max-height:540px;white-space:pre-wrap;"><code id="recall-context-pack"></code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PROFILE BRAIN -->
+        <section id="view-profile" class="studio-view" aria-label="Profile Brain View">
+          <div class="studio-pad">
+            <div class="studio-controls-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot dreaming"></span> Always-On Synthesis</div>
+                <h1 class="section-h2" style="font-size:2rem;margin-top:4px;">Profile Brain</h1>
+                <div id="profile-meta" class="mono" style="font-size:11.5px;color:var(--ink-60);margin-top:4px;"></div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="profile-ns-select" class="select" aria-label="Profile namespace"></select>
+                <button type="button" class="btn btn-primary btn-sm" id="profile-rebuild-btn">Rebuild Profile</button>
+              </div>
+            </div>
+
+            <div class="profile-grid">
+              <article class="profile-card is-tinted">
+                <div class="eyebrow" style="color:var(--blue);">Static Facts (High-Confidence Core)</div>
+                <ul id="profile-static-list" class="profile-list"></ul>
+              </article>
+
+              <article class="profile-card">
+                <div class="eyebrow">Dynamic Context (Active Sprint &amp; Gotchas)</div>
+                <ul id="profile-dynamic-list" class="profile-list"></ul>
+              </article>
+
+              <article class="profile-card">
+                <div class="eyebrow">Bucket · Preferences</div>
+                <ul id="bucket-preferences" class="profile-list"></ul>
+              </article>
+
+              <article class="profile-card">
+                <div class="eyebrow">Bucket · Decisions</div>
+                <ul id="bucket-decisions" class="profile-list"></ul>
+              </article>
+
+              <article class="profile-card">
+                <div class="eyebrow">Bucket · Conventions</div>
+                <ul id="bucket-conventions" class="profile-list"></ul>
+              </article>
+
+              <article class="profile-card">
+                <div class="eyebrow">Bucket · Goals &amp; Derived Insights</div>
+                <ul id="bucket-goals" class="profile-list"></ul>
+              </article>
+            </div>
+
+            <details class="code-shell">
+              <summary class="code-head" style="cursor:pointer;list-style:none;">
+                <span class="eyebrow">Inspect Raw Profile JSON</span>
+                <span class="mono" style="font-size:11px;color:var(--blue);">Expand / Collapse</span>
+              </summary>
+              <pre class="code-pre" style="max-height:380px;"><code id="profile-json-pre"></code></pre>
+            </details>
+          </div>
+        </section>
+
+        <!-- VIEW 5: INGEST & DREAM STUDIO -->
+        <section id="view-dream" class="studio-view" aria-label="Ingest and Dream Studio">
+          <div class="studio-pad">
+            <div class="studio-controls-row">
+              <div>
+                <div class="eyebrow"><span class="eyebrow-dot dreaming"></span> Extraction · Linking · Human-Gated Derivations</div>
+                <h1 class="section-h2" style="font-size:2rem;margin-top:4px;">Ingest &amp; Dream Studio</h1>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="vault-export-btn">Export JSON</button>
+                <button type="button" class="btn btn-sm" id="vault-import-btn">Import JSON</button>
+                <input type="file" id="vault-import-file" accept="application/json" style="display:none;">
+                <button type="button" class="btn btn-sm btn-ghost" id="vault-reset-btn">Reset Seed</button>
+              </div>
+            </div>
+
+            <div class="dream-layout">
+              <div class="profile-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="eyebrow">Ingest Text, Markdown, or Conversation</div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="badge" data-dream-sample="incident">Load Incident Sample</button>
+                    <button type="button" class="badge" data-dream-sample="research">Load Research Sample</button>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 140px;gap:10px;">
+                  <input id="dream-title-input" class="input" type="text" placeholder="Document / session title">
+                  <input id="dream-ns-input" class="input mono" type="text" value="engine" placeholder="namespace">
+                </div>
+                <textarea id="dream-content-input" class="textarea" placeholder="Paste ADR notes, postmortem findings, code review decisions, or an agent transcript…"></textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span class="mono" style="font-size:11px;color:var(--ink-45);">Extracts facts, decisions, conventions, gotchas &amp; proposes derives edges</span>
+                  <button type="button" class="btn btn-cobalt" id="dream-run-btn">Ingest &amp; Dream</button>
+                </div>
+                <div id="dream-last-output"></div>
+              </div>
+
+              <div class="profile-card">
+                <div class="eyebrow" style="color:var(--dreaming);">Pending Dream Derivations (Approve / Decline)</div>
+                <div id="dream-pending-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Atomic Supersession Modal -->
+  <div id="supersede-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="supersede-modal-title">
+    <div class="modal-card">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Atomic Supersession</div>
+        <h3 id="supersede-modal-title" class="serif" style="margin:6px 0 0;font-size:1.55rem;">Create new version &amp; link <code>updates</code> edge</h3>
+      </div>
+      <div id="supersede-original-preview" class="mono" style="font-size:11.5px;color:var(--ink-60);padding:10px 12px;border-radius:8px;background:var(--bg-1);border:1px solid var(--rule);"></div>
+      <input id="supersede-title-input" class="input" type="text" placeholder="Updated title">
+      <textarea id="supersede-content-input" class="textarea" style="min-height:110px;" placeholder="Replacement memory statement…"></textarea>
+      <input id="supersede-reason-input" class="input" type="text" placeholder="Reason for superseding (recorded on updates edge)">
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-sm" id="supersede-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="supersede-confirm-btn">Commit Supersession</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/assets/js/studio.js"></script>
+</body>
+</html>

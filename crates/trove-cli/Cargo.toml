@@ -24,3 +24,6 @@ trove-tools = { path = "../trove-tools" }
 trove-redact = { path = "../trove-redact" }
 trove-ship = { path = "../trove-ship" }
 trove-mcp = { path = "../trove-mcp" }
+trove-memory = { path = "../trove-memory" }
+trove-server = { path = "../trove-server" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }

@@ -1,302 +1,262 @@
 <p align="center">
-  <img src="logo.svg" alt="Trove: a sprout growing in a terracotta pot" width="160" height="160">
+  <img src="logo.svg" alt="Trove: local-first memory and context engine" width="144" height="144">
 </p>
 
 <h1 align="center">Trove</h1>
 
-<p align="center"><strong>An open-source memory, semantic and context layer for coding agents.</strong></p>
+<p align="center"><strong>Local-first memory, temporal knowledge graph, and budgeted context engine for coding agents and engineers.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/anishfyi/trove/releases/latest"><img src="https://img.shields.io/github/v/release/anishfyi/trove?color=c0613a&label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/anishfyi/trove?color=5b9c6a" alt="MIT license"></a>
-  <a href="https://trove.velofy.co/"><img src="https://img.shields.io/badge/site-trove.velofy.co-2f6f6a" alt="Live site"></a>
+  <a href="https://github.com/anishfyi/trove/releases/latest"><img src="https://img.shields.io/github/v/release/anishfyi/trove?color=175cd4&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/anishfyi/trove?color=091120" alt="MIT license"></a>
+  <a href="https://trove.velofy.co/"><img src="https://img.shields.io/badge/hq-trove.velofy.co-734fde" alt="Trove HQ"></a>
+  <a href="docs/ARCHITECTURE.md"><img src="https://img.shields.io/badge/docs-ARCHITECTURE.md-175cd4" alt="Architecture"></a>
 </p>
 
-Coding agents forget everything between sessions and only see what fits in their context window.
-Trove gives them a memory that lasts. It indexes a repository once into layered memory, keeps the
-decisions, conventions and gotchas your team learns along the way, and hands an agent only the
-context a task needs, at the right level of detail.
+---
 
-- **Memory**: durable entries for decisions, gotchas, conventions and references, personal or per
-  project, reloaded every session.
-- **Semantics**: a symbol index, module and subsystem summaries, an architecture map and a
-  dependency graph, written to `.trove/`.
-- **Context**: progressive retrieval from architecture down to symbols, inside a token budget.
+Coding agents start every session amnesic and waste most of their context window re-reading files they have already seen. Trove fixes both problems locally in one unified Rust monorepo:
 
-Everything is plain files in your repo or home directory. It runs locally, works offline and is
-MIT licensed.
+- **SQLite WAL Memory Engine (`trove-memory`)**: Single-file ACID storage with FTS5 BM25, deterministic 256-dim int8-quantized embeddings (plus a pluggable neural `Embedder` trait), a temporal fact-on-fact graph (`Updates`, `Extends`, `Derives`, `References`, `Contradicts`, `DependsOn`, `Contains`), an immutable revision ledger, and CRDT-friendly Lamport sync.
+- **Dreaming & Always-On Profile Brain**: Extracts atomic facts, decisions, conventions, and gotchas; detects supersession and enrichments automatically; applies Ebbinghaus exponential decay with access reinforcement; and synthesizes `static_facts`, `dynamic_context`, and topical `buckets`.
+- **4-Signal Hybrid RRF & Budgeted Context Packing**: Fuses BM25, dense vectors, 1-hop graph proximity, and temporal retention inside strict token or character budgets, alongside tree-sitter codebase indexing (`L1` symbols through `L4` architecture).
+- **Fail-Closed Security & Native Apps**: Unconditional secret scrubbing via `trove-redact` before any LLM call or handoff export, loopback-only default server (`127.0.0.1:7370`), zero sign-in, and native apps for macOS, iOS/iPadOS, Android, Linux, Windows, and Web HQ Studio.
 
-Live page: **https://trove.velofy.co/**
+Live site & interactive Studio: **[https://trove.velofy.co/](https://trove.velofy.co/)** | Deep design: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
 ---
 
-## What is new in v0.3
+## Quickstart (CLI)
 
-v0.3 turns Trove from a Claude Code plugin with an engine into a layer any coding agent can use.
-The epic is [#19](https://github.com/anishfyi/trove/issues/19); each track landed as its own PR.
-
-| Track | Issue | PR | Status |
-|-------|-------|----|--------|
-| **Project troves**: conventions, memory and context rendered as skills that load on intent | [#20](https://github.com/anishfyi/trove/issues/20) | [#26](https://github.com/anishfyi/trove/pull/26) | Merged |
-| **Dense CLI**: `trove ask` across every trove and doc, `trove tools` for installed CLIs | [#21](https://github.com/anishfyi/trove/issues/21) | [#27](https://github.com/anishfyi/trove/pull/27) | Merged |
-| **`trove ship`**: handoff docs with secrets and private info stripped | [#22](https://github.com/anishfyi/trove/issues/22) | [#28](https://github.com/anishfyi/trove/pull/28) | Merged |
-| **Website**: redesign, link previews and sitemap | [#23](https://github.com/anishfyi/trove/issues/23) | [#25](https://github.com/anishfyi/trove/pull/25) | Merged |
-| **macOS and Linux app**: one place for your work memory across projects and agents | [#24](https://github.com/anishfyi/trove/issues/24) | | Coming soon |
-
----
-
-## Two layers, one system
-
-| Layer | What it is | Where it lives |
-|-------|-----------|----------------|
-| **Engine** | Symbol index, module/subsystem/architecture summaries, dependency graph, progressive retrieval | `.trove/` in any repo (Rust CLI) |
-| **Plugin** | Engineering memory: decisions, gotchas, conventions | `~/.claude/trove` or `./.claude/trove` (Claude Code) |
-
-The engine answers "what is in this codebase and where?" The plugin answers "what did we decide and
-why?" Together they give an agent both structural repo knowledge and durable session memory.
-
-See [VISION.md](VISION.md) for the full memory hierarchy design (L0-L6).
-
----
-
-## Quick start: engine
-
-Requires Rust. From any repository:
+Install the prebuilt binary or build from source with Rust:
 
 ```bash
+# Option A: prebuilt release binary
+curl -fsSL https://trove.velofy.co/install.sh | bash
+
+# Option B: build from source in this monorepo
 git clone https://github.com/anishfyi/trove
-cd trove && cargo build -p trove-cli
-
-# Index the current repo (writes .trove/, gitignored)
-cargo run -p trove-cli -- index
-
-# Check what was indexed
-cargo run -p trove-cli -- status
-
-# Retrieve context for a task (architecture → subsystem → module → symbol)
-cargo run -p trove-cli -- query "modify vendor onboarding"
+cd trove && cargo build --release -p trove-cli
 ```
 
-Other commands: `remember` (write trove entries from the CLI), `tools`, `status`,
-`query`, `import-historical`, `record`, `patch` — see the
-[CLI reference](#cli-reference) below for every subcommand and flag.
+Core workflow:
 
-### What gets indexed
+```bash
+# 1. Index a repository into layered symbols, modules, subsystems, and architecture (.trove/)
+trove index
 
-- **L1 Symbols**: functions, classes, structs, traits, tests (Rust, Python, JS/TS, Go, Bash)
-- **L2 Modules**: per-file summaries: exports, dependencies, assumptions, side effects
-- **L3 Subsystems**: package-level clusters
-- **L4 Architecture**: repo-wide design map and data flow
-- **L5 Historical**: imported from your Claude trove entries on demand
+# 2. Ask across troves, repo docs, code index, and installed tools (100% offline by default)
+trove ask "why do we use sqlite wal mode?" --budget 1500
 
-Retrieval stops as soon as it has enough detail. Unused context budget is healthy.
+# 3. Record a durable decision, convention, or gotcha (checked by Secret Guard)
+trove remember "Use SQLite WAL + FTS5" --type decision \
+  --body "Concurrent MCP reads never block indexing or dreaming writes."
+
+# 4. Run dreaming consolidation (extracts facts, Updates/Extends/Derives edges, Ebbinghaus decay)
+trove dream
+
+# 5. Inspect the always-on synthesized User Profile Brain and temporal memory graph
+trove profile
+trove graph
+
+# 6. Launch the loopback HTTP API + embedded HQ Studio (http://127.0.0.1:7370)
+trove serve
+
+# 7. Run the MCP server over stdio for Claude Code, Dexter, Cursor, Codex, OpenCode, or pi
+trove mcp serve
+
+# 8. Generate sanitized developer handoff docs with secrets and PII stripped fail-closed
+trove ship --repo .
+```
+
+Other CLI commands: `trove query <text> --budget 2000`, `trove forget <id>`, `trove sync`, `trove export`, `trove import`, `trove tools`, `trove status`, and `trove` (no arguments) for the interactive REPL.
 
 ---
 
-## Quick start: Claude Code plugin
+## Measured Retrieval Benchmarks
 
-Run these **one at a time** inside Claude Code:
+Every metric below is reproduced directly from the open-source 16-query harness (`evals/queries.json`: 4 exact, 4 synonym, 4 symbol, 4 why; `ask` corpus = 46 docs, `query` corpus = 10 historical objects + indexed repo):
 
-**1. Add the marketplace**
-
+```bash
+cargo test -p trove-retrieve --test eval -- --nocapture
 ```
+
+| System / Class | n | S4 Baseline R@1 | Upgraded R@1 | S4 Baseline R@5 | Upgraded R@5 | S4 Baseline MRR | Upgraded MRR | S4 Baseline nDCG@5 | Upgraded nDCG@5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ask/exact` | 4 | 0.000 | **0.750** | 1.000 | **1.000** | 0.458 | **0.875** | 0.598 | **0.908** |
+| `ask/synonym` | 4 | 0.000 | **1.000** | 0.500 | **1.000** | 0.208 | **1.000** | 0.283 | **1.000** |
+| `ask/symbol` | 4 | 0.000 | **1.000** | 1.000 | **1.000** | 0.417 | **1.000** | 0.565 | **1.000** |
+| `ask/why` | 4 | 0.000 | **1.000** | 0.750 | **1.000** | 0.227 | **1.000** | 0.329 | **1.000** |
+| **`ask/ALL`** | **16** | **0.000** | **0.938** | **0.812** | **1.000** | **0.328** | **0.969** | **0.444** | **0.977** |
+| `query/exact` | 4 | 0.000 | **1.000** | 0.000 | **1.000** | 0.077 | **1.000** | 0.000 | **1.000** |
+| `query/synonym` | 4 | 0.000 | **1.000** | 0.000 | **1.000** | 0.042 | **1.000** | 0.000 | **1.000** |
+| `query/symbol` | 4 | 0.000 | **0.500** | 0.000 | **1.000** | 0.076 | **0.750** | 0.000 | **0.815** |
+| `query/why` | 4 | 0.000 | **1.000** | 0.000 | **1.000** | 0.076 | **1.000** | 0.000 | **1.000** |
+| **`query/ALL`** | **16** | **0.000** | **0.875** | **0.000** | **1.000** | **0.068** | **0.938** | **0.000** | **0.954** |
+
+- **Timing (16 queries)**: `ask` **11 ms** (down from 14 ms), `query` **243 ms**.
+- **Gate status**: `EVAL_GATE: PASS (ask: r@1=0.938 r@5=1.000 mrr=0.969; query: r@5=1.000 mrr=0.938)`.
+- Full historical baseline and root-cause analysis: [evals/BASELINE.md](evals/BASELINE.md) and [trove.velofy.co/benchmarks/](https://trove.velofy.co/benchmarks/).
+
+---
+
+## Native Apps & Surfaces
+
+Every Trove surface shares one SQLite WAL storage format, one 4-signal Hybrid RRF engine, and one Lamport delta sync protocol.
+
+| Platform | Stack & Engine | Key Capabilities | Location |
+|---|---|---|---|
+| **macOS** | Swift 6 + SwiftUI + `TroveKit` + `trove-ffi` | HQ Studio workspace, interactive Graph Canvas, `MenuBarExtra` quick-capture, `Cmd+K` Spotlight recall, local `:7370` daemon, bundled `trove-mcp` | `apps/apple/TroveMac` |
+| **iOS & iPadOS** | Swift 6 + SwiftUI + `TroveKit` + App Group | Adaptive iPhone/iPad UI, touch Graph Canvas, Profile Brain, `TroveShareExtension` Share Sheet, Siri `AppIntents`, offline Lamport sync | `apps/apple/TroveiOS` |
+| **Android** | Kotlin + Jetpack Compose + Material 3 + JNI | `TroveNativeBridge` (`libtrove_ffi.so` via `cargo-ndk` + offline SQLite fallback), `MemoryGraphCanvas`, `ShareReceiverActivity` Share Sheet, sync client | `apps/android` |
+| **Linux** | Rust `trove-desktop` + Tauri v2 | Embedded `trove-server` on loopback, XDG data dir, AppImage / `.deb` / `.rpm` packages | `crates/trove-desktop`, `apps/desktop` |
+| **Windows** | Rust `trove-desktop` + Tauri v2 | Embedded `trove-server` on loopback, `%APPDATA%` vault, `.msi` / `.exe` (NSIS) installers | `crates/trove-desktop`, `apps/desktop` |
+| **Web HQ Studio** | Zero-build ESM SPA + offline engine + `:7370` bridge | Interactive Memory Graph Canvas, Profile Brain, Hybrid Recall Workbench, Dreaming Studio, live local daemon sync | `site/app/` (also embedded in `trove serve`) |
+
+---
+
+## Repository Map
+
+```text
+trove/
+├── Cargo.toml                     # Unified 12-crate Rust workspace
+├── crates/
+│   ├── trove-core/                # L0-L6 repo memory objects, freshness, patches, .trove/ store
+│   ├── trove-memory/              # SQLite WAL, FTS5, 256-dim int8 vectors, graph, dreaming, profiles, sync
+│   ├── trove-index/               # Tree-sitter AST indexer (Rust, Python, JS/TS, Go, Bash) & dep graph
+│   ├── trove-retrieve/            # Hybrid RRF ask & cross-level budgeted query pipeline + eval harness
+│   ├── trove-redact/              # Fail-closed secret & PII redaction boundary + .troveignore
+│   ├── trove-ship/                # Sanitized developer handoff doc generator
+│   ├── trove-tools/               # Installed CLI catalog (PATH, man pages, guarded --help)
+│   ├── trove-mcp/                 # JSON-RPC 2.0 MCP server (stdio + HTTP) & SPEC.md
+│   ├── trove-server/              # Axum HTTP server (127.0.0.1:7370), v1 + legacy APIs, embedded Studio
+│   ├── trove-ffi/                 # Panic-safe C-ABI (cdylib/staticlib) + include/trove_ffi.h
+│   ├── trove-desktop/             # Native Linux & Windows desktop shell around trove-server
+│   └── trove-cli/                 # Unified `trove` binary + interactive REPL
+├── apps/
+│   ├── apple/
+│   │   ├── Packages/TroveKit/     # Swift 6 SPM core (Models, FFIBridge, LocalHybridEngine, GraphLayout)
+│   │   ├── TroveMac/              # Native macOS 14+ SwiftUI HQ Studio (XcodeGen project.yml)
+│   │   └── TroveiOS/              # Native iOS 17+ / iPadOS SwiftUI app + ShareExtension
+│   ├── android/                   # Native Kotlin + Jetpack Compose + JNI Android app
+│   └── desktop/                   # Tauri v2 config & Linux/Windows packaging assets
+├── site/                          # trove.velofy.co editorial landing site, HQ Studio (/app/), & tests
+├── plugins/trove/                 # Claude Code plugin (skills, SessionStart/End hooks, scripts, MCP guides)
+├── evals/                         # Retrieval fixture, 16 queries (queries.json), and BASELINE.md
+└── docs/
+    └── ARCHITECTURE.md            # Deep technical architecture reference
+```
+
+---
+
+## Agent Plugin & MCP Setup
+
+Trove exposes a standard Model Context Protocol (MCP) server over stdio (`trove mcp serve`) and loopback HTTP (`POST http://127.0.0.1:7370/api/mcp`), plus a Claude Code plugin with auto-loading skills and hooks.
+
+### Claude Code
+
+Register the MCP server:
+
+```bash
+claude mcp add trove -- trove mcp serve
+```
+
+Install the Trove plugin (skills + `SessionStart` / `SessionEnd` hooks) inside Claude Code:
+
+```text
 /plugin marketplace add anishfyi/trove
-```
-
-> SSH error? Use HTTPS: `/plugin marketplace add https://github.com/anishfyi/trove.git`
-
-**2. Install the plugin**
-
-```
 /plugin install trove@velofy-trove
-```
-
-**3. Reload**
-
-```
 /reload-plugins
-```
-
-**4. Create your trove**
-
-```
 /trove:init
-```
-
-Inside a repository this creates a **project trove** with conventions, memory and context sections,
-rendered as skills. Elsewhere it creates a personal trove at `~/.claude/trove`.
-
-**5. Map the codebase** (project trove)
-
-```
 /trove:index
 ```
 
-From here: `/trove:remember` to capture, `/trove:recall` to search, `/trove:index` to re-index and
-refresh the context skill, `/trove:query` to retrieve layered context.
+### Dexter
 
-### Plugin commands
+Dexter discovers `trove` directly through its native `trove_query` integration or via MCP stdio (`trove mcp serve`). Inside any indexed repo, Dexter queries `.trove/` before broad file reads and respects Trove's token budget.
 
-| Command | What it does |
-|---------|--------------|
-| `/trove:init` | Scaffold a project trove (`./.claude/trove`, with sections and skills) or `~/.claude/trove` |
-| `/trove:remember` | Capture one durable learning, routed to conventions, memory or context, with a secret guard |
-| `/trove:recall` | Search entries and answer with citations |
-| `/trove:index` | Index the repo into Trove memory layers and refresh the context skill |
-| `/trove:render` | Re-render the project trove sections into skills |
-| `/trove:query` | Progressive retrieval with a context budget |
+### Cursor
 
-Skills auto-trigger on intent: "remember this", "what do I know about X", "index this repo".
+Add to `~/.cursor/mcp.json`:
 
-Every session, the SessionStart hook loads your `INDEX.md` files so Claude starts aware of past
-decisions, and re-renders any project trove skill whose entries changed (a hand edit or a `git pull`).
-
-### Project troves: conventions, memory and context as skills
-
-Every coding project gets its own trove under `.claude/trove/`, split into three sections. Each
-section is rendered into a Claude Code skill whose description is tuned to load on intent:
-
-| Section | Holds | Skill | Loads when |
-|---------|-------|-------|------------|
-| `conventions/` | Style, structure, naming, testing, commit and PR rules, things to never do | `<project>-conventions` | writing, editing, reviewing or committing code |
-| `memory/` | Decisions, gotchas and history, with the why | `<project>-memory` | changing behavior, picking an approach, debugging, asking why |
-| `context/` | Architecture, subsystems and key modules from the engine | `<project>-context` | orienting, locating code, planning cross-module changes |
-
-```
-.claude/
-├── trove/
-│   ├── INDEX.md                    # links to the three sections
-│   ├── conventions/INDEX.md + entries/
-│   ├── memory/INDEX.md + entries/
-│   └── context/INDEX.md + entries/ # generated entries refreshed by /trove:index
-└── skills/
-    ├── <project>-conventions/SKILL.md
-    ├── <project>-memory/SKILL.md
-    └── <project>-context/SKILL.md
-AGENTS.md                           # trove block so Codex, Cursor and pi find the same files
+```json
+{
+  "mcpServers": {
+    "trove": {
+      "command": "trove",
+      "args": ["mcp", "serve"]
+    }
+  }
+}
 ```
 
-`<project>` is the repository folder name in lowercase kebab case. Commit `.claude/trove/`,
-`.claude/skills/` and `AGENTS.md` to share them with your team and every agent. The generated
-`SKILL.md` files are never edited by hand: change the entries and re-render.
+### Codex
 
-**Keeping them in sync.** `/trove:remember` writes the entry to the right section, updates that
-section's `INDEX.md` and re-renders its skill. `/trove:index` runs the engine and then rebuilds the
-generated context entries (hand-written context entries are kept). `/trove:recall` searches all three.
+Add to `~/.codex/config.toml`:
 
-**Secret guard.** Every write runs a mechanical scan for credential shapes (`sk-`, `AKIA`, `ghp_`,
-`shpat_`, `xox?-`, private key blocks, `key=`/`token=`/`password:` assignments). A hit refuses the
-entry (or redacts it with `--redact`), and rendering redacts anything that slipped through.
+```toml
+[mcp_servers.trove]
+command = "trove"
+args = ["mcp", "serve"]
+```
 
-The same steps work without Claude Code through the bundled script:
+### OpenCode
+
+Add to your `opencode.json` under `mcp`:
+
+```json
+{
+  "mcp": {
+    "trove": {
+      "type": "local",
+      "command": ["trove", "mcp", "serve"],
+      "enabled": true
+    }
+  }
+}
+```
+
+### pi
 
 ```bash
-T=plugins/trove/scripts/trove.sh
-bash $T init --project          # sections, skills and the AGENTS.md block
-bash $T guard <entry-file>      # exit 1 on a possible secret; --redact to scrub it
-bash $T render [section|all]    # sections -> .claude/skills/<project>-<section>/SKILL.md
-bash $T context                 # .trove/ engine output -> context section and skill (needs jq or python3)
-bash $T sync                    # context (when indexed) plus render all
+pi mcp add trove -- trove mcp serve
 ```
 
-Tests for the generator: `bash plugins/trove/tests/render.test.sh`.
+More host notes live in [plugins/trove/mcp/README.md](plugins/trove/mcp/README.md) and the protocol specification in [crates/trove-mcp/SPEC.md](crates/trove-mcp/SPEC.md).
 
-### Manual install (skills only, no hooks)
+---
+
+## Development & Verification
 
 ```bash
-git clone https://github.com/anishfyi/trove /tmp/trove
-cp -r /tmp/trove/plugins/trove/skills/* ~/.claude/skills/
+# Format, lint, and test the full Rust workspace
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# Run the retrieval evaluation gate
+cargo test -p trove-retrieve --test eval -- --nocapture
+
+# Run Swift 6 TroveKit tests (works on Linux & macOS)
+cd apps/apple/Packages/TroveKit && swift test
+
+# Run HQ Studio, memory graph, and fluid canvas tests
+node --test site/tests/*.test.mjs
+
+# Run plugin skill rendering tests
+bash plugins/trove/tests/render.test.sh
 ```
 
 ---
 
-## Personal trove format
+## Documentation
 
-Each entry is one file. Claude picks **Markdown** for prose or **JSON** for structured data.
-
-```
-~/.claude/trove/
-├── INDEX.md                 # one line per entry, newest first
-└── entries/
-    ├── use-pgx-not-orm.md
-    ├── service-ports.json
-    └── staging-db-mirror.md
-```
-
-A project trove uses the same entry format inside each section's `entries/`.
-
-Entry types: `convention`, `decision`, `gotcha`, `preference`, `reference`, `project`, `snippet`, `context`.
-
-**Save:** decisions and rationale, gotchas, conventions, external references, non-obvious constraints.
-
-**Skip:** secrets, transient state, anything trivially re-derivable from code or git history.
+- [System Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
+- [Retrieval Baseline (`evals/BASELINE.md`)](evals/BASELINE.md)
+- [MCP Server Specification (`crates/trove-mcp/SPEC.md`)](crates/trove-mcp/SPEC.md)
+- [Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+- [Vision: Beyond Context Windows (`VISION.md`)](VISION.md)
 
 ---
 
-## CLI reference
-
-Verified against `trove --help`; run any subcommand with `--help` for details.
-
-| Command | What it does |
-|---|---|
-| `ask <question>` | Answer from troves, repo docs, code index and installed tools; prints the context budget and citations |
-| `remember <title words...> --type <TYPE>` | Write one trove entry plus its index line; body via `--body` or stdin |
-| `tools ls` / `tools show <name>` / `tools search <term>` | Browse the installed tool catalog |
-| `index` | Index the repository: symbols, modules, subsystems, architecture |
-| `status` | Show index freshness and object counts |
-| `query <text>` | Low-level retrieval: ranked sources for a text |
-| `import-historical` | Import legacy flat `entries/` + `INDEX.md` as historical memories |
-| `record` | Record a memory object from a JSON file or stdin |
-| `patch` | Record a memory patch (before/after) for the change log |
-
-Global flags: `--repo <dir>` (default: current dir; `ask` searches upward for
-`.trove` or `.git`), `--json` (machine-readable output), `--budget <tokens>`
-(context budget for assembled context), `--provider <none\|anthropic\|ollama\|cmd>`
-(answer step for `ask`; `none` keeps retrieval offline) and `--model <name>`
-(model for the provider; anthropic default `claude-opus-5-5`).
-
-`remember` writes `<section>/entries/<slug>.md` with front matter (`title`,
-`slug`, `type`, `created`, `tags`), routes by type (`convention`/`preference` ->
-conventions, `context` -> context, everything else -> memory, overridable with
-`--section`), inserts the newest-first `INDEX.md` line, refuses obvious secrets,
-and refuses an existing slug unless `--update` replaces it. The `ship` step is a
-separate binary: `cargo run -p trove-ship -- --repo .`.
-
-## Repository layout
-
-```
-trove/
-├── Cargo.toml                  # Rust workspace
-├── VISION.md                   # memory hierarchy design
-├── crates/
-│   ├── trove-core/             # MemoryObject, compression, L0-L6 types
-│   ├── trove-index/            # tree-sitter symbol index, dependency graph
-│   ├── trove-retrieve/         # progressive retrieval + context budget
-│   ├── trove-cli/              # trove binary, with ask and tools (#27)
-│   ├── trove-tools/            # installed CLI catalog for trove tools (#27)
-│   └── trove-ship/             # handoff docs with redaction (#28)
-├── plugins/trove/
-│   ├── skills/                 # init, remember, recall, index, query, render (#26), ship (#28)
-│   ├── hooks/                  # SessionStart load + SessionEnd reflect
-│   ├── scripts/                # load-trove.sh, reflect-trove.sh, trove.sh
-│   └── tests/                  # render.test.sh for the project trove skills (#26)
-├── .claude-plugin/             # marketplace.json (velofy-trove)
-├── index.html                  # landing page
-├── logo.svg                    # animated icon, also the favicon
-├── CONTRIBUTING.md             # build, test and local-plugin quickstart
-├── PRD.md                      # historical (v0.1)
-└── ENGINEERING.md              # historical (v0.1)
-```
-
-Entries marked with a PR number landed in that v0.3 PR.
-
-## Docs
-
-- [Contributing](CONTRIBUTING.md) — build, test and local plugin quickstart
-- [Vision: Beyond Context Windows](VISION.md) (historical)
-- [Product Requirements (v0.1 plugin)](PRD.md) (historical)
-- [Engineering Design](ENGINEERING.md) (historical)
-
----
-
-Built by [anishfyi](https://github.com/anishfyi). MIT licensed.
+Built by [anishfyi](https://github.com/anishfyi) at [Velofy](https://velofy.co/). Released under the [MIT License](LICENSE).

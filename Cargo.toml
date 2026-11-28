@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/trove-core",
+    "crates/trove-memory",
     "crates/trove-index",
     "crates/trove-retrieve",
     "crates/trove-cli",
@@ -9,6 +10,9 @@ members = [
     "crates/trove-ship",
     "crates/trove-redact",
     "crates/trove-mcp",
+    "crates/trove-server",
+    "crates/trove-ffi",
+    "crates/trove-desktop",
 ]
 
 [workspace.package]

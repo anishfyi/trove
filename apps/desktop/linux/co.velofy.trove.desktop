@@ -1,0 +1,23 @@
+[Desktop Entry]
+Version=1.5
+Type=Application
+Name=Trove
+GenericName=Personal Memory Graph & Recall Workbench
+Comment=Local-first SQLite memory graph, hybrid RRF recall workbench, and MCP server
+Exec=trove-desktop %U
+TryExec=trove-desktop
+Icon=co.velofy.trove
+Terminal=false
+StartupNotify=true
+StartupWMClass=co.velofy.trove
+Categories=Office;Utility;Development;
+Keywords=memory;knowledge;graph;notes;mcp;sqlite;search;ai;recall;
+Actions=QuickCapture;HeadlessDaemon;
+
+[Desktop Action QuickCapture]
+Name=Quick Capture Memory
+Exec=trove-desktop --url http://127.0.0.1:7370/app/#dream
+
+[Desktop Action HeadlessDaemon]
+Name=Start Headless Local Daemon (:7370)
+Exec=trove-desktop --headless

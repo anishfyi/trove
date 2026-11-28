@@ -1,0 +1,56 @@
+name: TroveMac
+options:
+  bundleIdPrefix: co.velofy
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+packages:
+  TroveKit:
+    path: ../Packages/TroveKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  TroveMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: TroveKit
+        product: TroveKit
+    entitlements:
+      path: TroveMac.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.velofy.trove.mac
+        PRODUCT_NAME: Trove
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Trove
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2025 Velofy / Anish. MIT License."
+    postBuildScripts:
+      - name: Bundle Trove CLI & MCP Binaries (Optional Local Build)
+        script: |
+          BIN_DST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/bin"
+          mkdir -p "$BIN_DST"
+          REPO_ROOT="${SRCROOT}/../../.."
+          for tool in trove trove-mcp; do
+            if [ -x "${REPO_ROOT}/target/release/${tool}" ]; then
+              cp "${REPO_ROOT}/target/release/${tool}" "${BIN_DST}/${tool}"
+              chmod +x "${BIN_DST}/${tool}"
+            elif [ -x "${REPO_ROOT}/target/debug/${tool}" ]; then
+              cp "${REPO_ROOT}/target/debug/${tool}" "${BIN_DST}/${tool}"
+              chmod +x "${BIN_DST}/${tool}"
+            fi
+          done
+        basedOnDependencyAnalysis: false

@@ -5,6 +5,7 @@
 pub mod ask;
 pub mod llm;
 pub mod mcp;
+pub mod memory_cmd;
 pub mod paths;
 pub mod remember;
 pub mod repl;

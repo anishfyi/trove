@@ -1,4 +1,15 @@
 /target/
+**/target/
 **/*.rs.bk
 .trove/
 *.profraw
+.DS_Store
+node_modules/
+apps/apple/**/.build/
+apps/apple/**/.swiftpm/
+apps/apple/**/*.xcodeproj/
+apps/android/.gradle/
+apps/android/**/build/
+apps/android/local.properties
+apps/desktop/node_modules/
+apps/desktop/src-tauri/target/

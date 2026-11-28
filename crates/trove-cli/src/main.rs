@@ -1,4 +1,4 @@
-use trove_cli::{ask, llm, paths, remember, repl, tools};
+use trove_cli::{ask, llm, memory_cmd, paths, remember, repl, tools};
 
 use std::path::PathBuf;
 
@@ -151,6 +151,82 @@ enum Commands {
         after: String,
         #[arg(long)]
         reason: String,
+    },
+    /// Run the local Trove HQ Studio & Memory Graph HTTP + MCP server
+    Serve {
+        /// Loopback address to bind (default: 127.0.0.1:7370)
+        #[arg(long, env = "TROVE_BIND", default_value = "127.0.0.1:7370")]
+        bind: String,
+        /// SQLite WAL database path (default: <repo>/.trove/memory.db or TROVE_DB)
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+        /// Permit binding non-loopback interfaces (requires --auth-token)
+        #[arg(long)]
+        allow_lan: bool,
+        /// Bearer authentication token for /api/* requests
+        #[arg(long, env = "TROVE_AUTH_TOKEN")]
+        auth_token: Option<String>,
+        /// Optional static directory overlay for the HQ Studio web UI
+        #[arg(long)]
+        static_dir: Option<PathBuf>,
+        /// Seed the database with the starter research/engineering library on startup
+        #[arg(long, default_value_t = true)]
+        seed: bool,
+    },
+    /// Run the Dreaming consolidation & temporal decay engine on a namespace
+    Dream {
+        #[arg(long, default_value = "default")]
+        namespace: String,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Show or rebuild the always-on User Profile Brain (static, dynamic, buckets)
+    Profile {
+        #[arg(long, default_value = "default")]
+        namespace: String,
+        #[arg(long)]
+        rebuild: bool,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Inspect the temporal knowledge graph for a namespace
+    Graph {
+        #[arg(long, default_value = "default")]
+        namespace: String,
+        #[arg(long)]
+        include_history: bool,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Soft-forget a memory node by ID
+    Forget {
+        id: String,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Export or apply Lamport sync deltas across devices
+    Sync {
+        #[arg(long, default_value = "default")]
+        namespace: String,
+        #[arg(long, default_value_t = 0)]
+        since: i64,
+        #[arg(long)]
+        import: Option<PathBuf>,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Export the memory library as JSON or Markdown
+    Export {
+        #[arg(long, default_value = "json")]
+        format: String,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
+    },
+    /// Idempotently import a JSON library backup
+    Import {
+        file: PathBuf,
+        #[arg(long, env = "TROVE_DB")]
+        db: Option<PathBuf>,
     },
 }
 
@@ -426,6 +502,58 @@ fn main() -> Result<()> {
             };
             store.append_patch(&patch)?;
             println!("Recorded patch {}", patch.id);
+        }
+        Commands::Serve {
+            bind,
+            db,
+            allow_lan,
+            auth_token,
+            static_dir,
+            seed,
+        } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_serve(&db_path, bind, allow_lan, auth_token, static_dir, seed)?;
+        }
+        Commands::Dream { namespace, db } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_dream(&db_path, &namespace, cli.json)?;
+        }
+        Commands::Profile {
+            namespace,
+            rebuild,
+            db,
+        } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_profile(&db_path, &namespace, rebuild, cli.json)?;
+        }
+        Commands::Graph {
+            namespace,
+            include_history,
+            db,
+        } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_graph(&db_path, &namespace, include_history, cli.json)?;
+        }
+        Commands::Forget { id, db } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_forget(&db_path, &id, cli.json)?;
+        }
+        Commands::Sync {
+            namespace,
+            since,
+            import,
+            db,
+        } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_sync(&db_path, &namespace, since, import.as_deref(), cli.json)?;
+        }
+        Commands::Export { format, db } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_export(&db_path, &format)?;
+        }
+        Commands::Import { file, db } => {
+            let db_path = memory_cmd::resolve_db_path(db.as_deref(), &ask_repo());
+            memory_cmd::run_import(&db_path, &file, cli.json)?;
         }
     }
 

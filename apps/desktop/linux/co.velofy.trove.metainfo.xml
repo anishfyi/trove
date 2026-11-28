@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>co.velofy.trove</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Trove</name>
+  <summary>Local-first SQLite memory graph, hybrid RRF recall workbench, and MCP server</summary>
+
+  <description>
+    <p>
+      Trove is an open-source, local-first personal and team memory engine backed by a single
+      SQLite WAL database. It combines FTS5 full-text retrieval with quantized vector similarity
+      via Reciprocal Rank Fusion (RRF), temporal memory lineage, dreaming consolidation, and a
+      built-in loopback HTTP and MCP server on 127.0.0.1:7370.
+    </p>
+    <p>Key capabilities:</p>
+    <ul>
+      <li>Interactive Memory Graph &amp; Hybrid RRF Recall Workbench (Trove HQ Studio)</li>
+      <li>Zero sign-in, zero cloud egress by default with local SQLite WAL storage</li>
+      <li>Built-in Model Context Protocol (MCP) server for AI coding agents and editors</li>
+      <li>Automated Dream Cycle consolidation, profile synthesis, and Lamport delta sync</li>
+      <li>System tray quick actions and global Quick Capture shortcut (Ctrl+Shift+M)</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">co.velofy.trove.desktop</launchable>
+
+  <url type="homepage">https://trove.velofy.co</url>
+  <url type="bugtracker">https://github.com/anishfyi/trove/issues</url>
+  <url type="vcs-browser">https://github.com/anishfyi/trove</url>
+
+  <developer id="co.velofy">
+    <name>Velofy / Anish</name>
+  </developer>
+
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+    <category>Development</category>
+  </categories>
+
+  <keywords>
+    <keyword>memory</keyword>
+    <keyword>knowledge-graph</keyword>
+    <keyword>sqlite</keyword>
+    <keyword>mcp</keyword>
+    <keyword>local-first</keyword>
+  </keywords>
+
+  <provides>
+    <binary>trove-desktop</binary>
+    <binary>trove</binary>
+  </provides>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.2.0" date="2025-11-29">
+      <description>
+        <p>
+          Initial native Linux &amp; Windows desktop release featuring embedded trove-server on
+          127.0.0.1:7370, Tauri v2 host with system tray and global Quick Capture shortcut, and
+          standalone AppImage, .deb, .rpm, .msi, and NSIS installers.
+        </p>
+      </description>
+    </release>
+  </releases>
+</component>

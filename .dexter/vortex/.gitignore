@@ -1,0 +1,6 @@
+state.json
+state.json.tmp
+run.lock/
+cron.log
+runs/
+PAUSE

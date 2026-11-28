@@ -27,6 +27,8 @@ jobs:
         run: cargo build --workspace --locked
       - name: Test
         run: cargo test --workspace --locked
+      - name: Retrieval eval gate
+        run: cargo test -p trove-retrieve --test eval --locked -- --nocapture
       - name: Smoke test
         run: |
           trove=./target/debug/trove
@@ -35,6 +37,26 @@ jobs:
           $trove ask --json "tool discovery" --budget 300 > /dev/null
           $trove tools search git
           $trove tools ls
+
+  site-tests:
+    name: HQ studio & site tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run site & studio unit tests
+        run: node --test site/tests/*.test.mjs
+
+  swift-trovekit:
+    name: Swift TroveKit package tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run swift test
+        working-directory: apps/apple/Packages/TroveKit
+        run: swift test
 
   render:
     name: plugin render tests

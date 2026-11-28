@@ -1,0 +1,17 @@
+{
+  "name": "@velofy/trove-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Tauri v2 native desktop host & installers for Trove HQ Studio (Linux, Windows, macOS)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev --config tauri.conf.json",
+    "build": "tauri build --config tauri.conf.json",
+    "build:linux": "tauri build --config tauri.conf.json --bundles deb,appimage,rpm",
+    "build:windows": "tauri build --config tauri.conf.json --bundles msi,nsis",
+    "build:macos": "tauri build --config tauri.conf.json --bundles dmg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}

@@ -287,9 +287,10 @@ fn retrieval_eval_baseline() {
     println!("per-query ranks: ask={ask_ranks:?} query={query_ranks:?}");
     println!();
 
-    // --- Harness assertions (fixture health, not score floors) ---------------
-    for (label, ranks) in [("ask", &ask_ranks), ("query", &query_ranks)] {
-        let m = ClassMetrics::compute(ranks);
+    // --- Harness assertions + Eval Gate --------------------------------------
+    let ask_all = ClassMetrics::compute(&ask_ranks);
+    let query_all = ClassMetrics::compute(&query_ranks);
+    for (label, m) in [("ask", &ask_all), ("query", &query_all)] {
         for (name, v) in [
             ("recall@1", m.recall1),
             ("recall@3", m.recall3),
@@ -307,13 +308,59 @@ fn retrieval_eval_baseline() {
         .map(|(_, r)| *r)
         .collect();
     let m = ClassMetrics::compute(&exact_ask);
-    assert_eq!(m.recall5, 1.0, "ask exact-term recall@5 must be 1.0 — if not, the harness or fixture is wrong, not the ranker");
+    assert_eq!(
+        m.recall5, 1.0,
+        "ask exact-term recall@5 must be 1.0 — if not, the harness or fixture is wrong, not the ranker"
+    );
+
+    let gate_pass = ask_all.recall1 >= 0.50
+        && ask_all.recall5 >= 0.85
+        && ask_all.mrr >= 0.65
+        && query_all.recall5 >= 0.60
+        && query_all.mrr >= 0.40;
+    if gate_pass {
+        println!(
+            "EVAL_GATE: PASS (ask: r@1={:.3} r@5={:.3} mrr={:.3}; query: r@5={:.3} mrr={:.3})",
+            ask_all.recall1, ask_all.recall5, ask_all.mrr, query_all.recall5, query_all.mrr
+        );
+    } else {
+        println!(
+            "EVAL_GATE: FAIL (ask: r@1={:.3} r@5={:.3} mrr={:.3}; query: r@5={:.3} mrr={:.3})",
+            ask_all.recall1, ask_all.recall5, ask_all.mrr, query_all.recall5, query_all.mrr
+        );
+    }
+    assert!(
+        ask_all.recall1 >= 0.50,
+        "ask recall@1={:.3} below floor 0.50",
+        ask_all.recall1
+    );
+    assert!(
+        ask_all.recall5 >= 0.85,
+        "ask recall@5={:.3} below floor 0.85",
+        ask_all.recall5
+    );
+    assert!(
+        ask_all.mrr >= 0.65,
+        "ask MRR={:.3} below floor 0.65",
+        ask_all.mrr
+    );
+    assert!(
+        query_all.recall5 >= 0.60,
+        "query recall@5={:.3} below floor 0.60",
+        query_all.recall5
+    );
+    assert!(
+        query_all.mrr >= 0.40,
+        "query MRR={:.3} below floor 0.40",
+        query_all.mrr
+    );
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
 fn cite_matches(cite: &str, expected: &str) -> bool {
     cite == expected
+        || cite.starts_with(&format!("{expected}:"))
         || cite.starts_with(&format!("{expected}#"))
         || cite.starts_with(&format!("{expected}/"))
 }

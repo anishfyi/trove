@@ -1,0 +1,16 @@
+[package]
+name = "trove-ffi"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["anishfyi"]
+description = "Safe panic-catching C-ABI FFI bindings for the Trove Memory Engine"
+
+[lib]
+name = "trove_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+trove-memory = { path = "../trove-memory" }

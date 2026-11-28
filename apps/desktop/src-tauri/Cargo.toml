@@ -1,0 +1,24 @@
+[package]
+name = "trove-tauri-desktop"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["anishfyi"]
+repository = "https://github.com/anishfyi/trove"
+description = "Tauri v2 native desktop host for Trove HQ Studio with embedded trove-server, system tray, and global shortcut"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+trove-desktop = { path = "../../../crates/trove-desktop" }
+trove-memory = { path = "../../../crates/trove-memory" }
+trove-server = { path = "../../../crates/trove-server" }
