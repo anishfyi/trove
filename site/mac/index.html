@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trove for macOS, the Mac app download | Velofy</title>
+  <meta name="description" content="Download Trove.app for Apple silicon Macs on macOS 14 or later: local memory, a loopback API on :7370 and the bundled trove-mcp server. An unversioned build.">
+  <meta property="og:title" content="Trove for macOS">
+  <meta property="og:description" content="Trove.app for Apple silicon Macs on macOS 14 or later, with the bundled trove-mcp server. An unversioned preview build from the main branch.">
+  <meta property="og:image" content="https://trove.velofy.co/og.png">
+  <meta property="og:url" content="https://trove.velofy.co/mac/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="canonical" href="https://trove.velofy.co/mac/">
+  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+  <style>.mac-card code{overflow-wrap:anywhere}.mac-card p a,.mac-card li a{text-decoration:underline;text-underline-offset:2px}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://velofy.co/#organization","name":"Velofy","url":"https://velofy.co/","logo":{"@type":"ImageObject","url":"https://velofy.co/logo.png","width":512,"height":512},"email":"anish@velofy.co","sameAs":["https://github.com/velofy","https://www.linkedin.com/company/velofy/"]},{"@type":"WebPage","@id":"https://trove.velofy.co/mac/#webpage","url":"https://trove.velofy.co/mac/","name":"Trove for macOS, the Mac app download | Velofy","inLanguage":"en","isPartOf":{"@id":"https://trove.velofy.co/#website"},"about":{"@id":"https://trove.velofy.co/#software"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Velofy","item":"https://velofy.co/"},{"@type":"ListItem","position":2,"name":"Trove","item":"https://trove.velofy.co/"},{"@type":"ListItem","position":3,"name":"Mac app","item":"https://trove.velofy.co/mac/"}]}}]}</script>
+</head>
+<body>
+  <main style="min-height:100vh;display:grid;grid-template-columns:minmax(0,680px);justify-content:center;align-content:center;padding:32px 16px;">
+    <div class="bento-card is-brain has-grain mac-card" style="min-width:0;padding:40px clamp(20px,5vw,40px);">
+      <div class="eyebrow"><span class="eyebrow-dot ok"></span> Mac app // Apple silicon · macOS 14+</div>
+      <h1 class="display-h1" style="font-size:clamp(2.2rem,6vw,2.8rem);">Trove for <em>macOS</em></h1>
+      <p class="lead" style="font-size:15px;">
+        Trove.app is the native SwiftUI app for Trove. It keeps memory in a local SQLite database
+        (<code>~/Library/Application Support/Trove/memory.sqlite</code>), serves a loopback-only HTTP API on
+        <code>127.0.0.1:7370</code> while it is open, including JSON-RPC MCP at <code>POST /api/mcp</code>,
+        and bundles the stdio MCP server at <code>/Applications/Trove.app/Contents/MacOS/trove-mcp</code>.
+      </p>
+
+      <h2 class="section-h2" style="font-size:1.3rem;margin-top:24px;">About this build</h2>
+      <p style="font-size:15px;">
+        This download is <strong>unversioned</strong>. It is a preview build from Trove's main branch, built on
+        27 November 2026, and it is not part of a tagged release. The latest Trove release is
+        <a href="https://github.com/anishfyi/trove/releases/tag/v0.2.0">v0.2.0</a> (21 July 2026), and it has no Mac app
+        download. The app bundle itself reports 1.0.0; that is not a Trove release number.
+      </p>
+      <ul style="font-size:15px;margin:12px 0 0;padding-left:20px;">
+        <li>Requires a Mac with Apple silicon (arm64) and macOS 14 Sonoma or later.</li>
+        <li>File: <code>Trove-macOS-arm64.zip</code>, 1.4 MB.</li>
+        <li style="overflow-wrap:anywhere;">SHA-256: <code>a475e5def0b50cafbf01497924d2e9cd5a7b3da3c5a6f9bb82aa17c08eed5666</code>
+          (also in <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>).</li>
+      </ul>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px;">
+        <a href="/downloads/Trove-macOS-arm64.zip" class="btn btn-primary">Download for macOS (Apple silicon)</a>
+        <a href="/docs/" class="btn">MCP setup docs</a>
+        <a href="/" class="btn btn-ghost">Trove home</a>
+      </div>
+
+      <p style="font-size:14px;margin-top:24px;">
+        Prefer the command line? The open-source <code>trove</code> CLI builds from source with Cargo:
+        <code>curl -fsSL https://trove.velofy.co/install.sh | bash</code>.
+        Trove is made by <a href="https://velofy.co/">Velofy</a>.
+      </p>
+    </div>
+  </main>
+</body>
+</html>
