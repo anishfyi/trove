@@ -100,7 +100,7 @@ test('TroveHQClient supports atomic supersession with full revision history & pr
   assert.ok(profile.buckets.preferences.length > 0, 'profile must populate preferences bucket');
 });
 
-test('Design system tokens and Supermemory-inspired HQ pages & assets are present', () => {
+test('Design system tokens and HQ pages & assets are present', () => {
   const css = fs.readFileSync(path.join(SITE_ROOT, 'assets/css/supermemory-hq.css'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(SITE_ROOT, 'index.html'), 'utf8');
 
@@ -145,6 +145,7 @@ test('Design system tokens and Supermemory-inspired HQ pages & assets are presen
     'benchmarks/index.html',
     'apps/index.html',
     'docs/index.html',
+    'mac/index.html',
     '404.html',
   ];
 
