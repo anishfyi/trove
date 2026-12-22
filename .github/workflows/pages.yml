@@ -32,13 +32,18 @@ jobs:
           test -f site/CNAME
           grep -q "trove.velofy.co" site/CNAME
 
+      - name: Stage the published tree (without dev-only files)
+        run: |
+          rsync -a --exclude 'tests/' site/ _site/
+          test ! -e _site/tests
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
 
   deploy:
     name: Deploy to trove.velofy.co

@@ -100,30 +100,52 @@ test('TroveHQClient supports atomic supersession with full revision history & pr
   assert.ok(profile.buckets.preferences.length > 0, 'profile must populate preferences bucket');
 });
 
-test('Design system tokens and Supermemory-inspired HQ pages & assets are present', () => {
-  const css = fs.readFileSync(path.join(SITE_ROOT, 'assets/css/supermemory-hq.css'), 'utf8');
-  const indexHtml = fs.readFileSync(path.join(SITE_ROOT, 'index.html'), 'utf8');
+const PAGES = ['index.html', 'app/index.html', 'architecture/index.html', 'benchmarks/index.html', 'apps/index.html', 'docs/index.html', 'mac/index.html', '404.html'];
 
-  const requiredTokens = [
-    '#ffffff',
-    '#091120',
-    '#175cd4',
-    '#734fde',
-    '#050608',
-    'Newsreader',
-    'Geist',
-    'html.is-night',
-    '.has-grain::after',
-    'prefers-reduced-motion',
-  ];
-  for (const tok of requiredTokens) {
-    assert.ok(css.includes(tok), `supermemory-hq.css must include token "${tok}"`);
+test('Every page loads only our own files, and they exist', () => {
+  for (const page of PAGES) {
+    const html = fs.readFileSync(path.join(SITE_ROOT, page), 'utf8');
+    assert.ok(html.includes('/assets/css/site.css'), `${page} must use the shared stylesheet`);
+    const loaded = [...html.matchAll(/<(?:script|img|link)\b[^>]*?\b(?:src|href)="([^"]+)"[^>]*>/g)]
+      .filter((m) => !m[0].includes('rel="canonical"'))
+      .map((m) => m[1]);
+    for (const url of loaded) {
+      assert.ok(url.startsWith('/'), `${page} loads ${url} from another address`);
+      assert.ok(fs.existsSync(path.join(SITE_ROOT, url)), `${page} needs ${url}, which is missing`);
+    }
   }
-
-  for (const marker of ['data-night', 'data-st-hot', 'data-cost-curve-svg', 'data-fluid-preset', 'trove.velofy.co/agents.md']) {
-    assert.ok(indexHtml.includes(marker), `site/index.html must include "${marker}"`);
+  for (const css of ['site.css', 'studio.css']) {
+    const text = fs.readFileSync(path.join(SITE_ROOT, 'assets/css', css), 'utf8');
+    assert.ok(!/url\(['"]?https?:/.test(text), `${css} must not load anything from another address`);
+    assert.ok(text.includes('prefers-reduced-motion'), `${css} must respect reduced motion`);
   }
+});
 
+test('Links between pages lead somewhere', () => {
+  for (const page of PAGES) {
+    const html = fs.readFileSync(path.join(SITE_ROOT, page), 'utf8');
+    for (const [, url] of html.matchAll(/<a\b[^>]*?\bhref="(\/[^"]*)"/g)) {
+      const [file, id] = url.split('#');
+      const target = path.join(SITE_ROOT, file.endsWith('/') ? `${file}index.html` : file);
+      assert.ok(fs.existsSync(target), `${page} links to ${url}, which is missing`);
+      if (id) assert.ok(fs.readFileSync(target, 'utf8').includes(`id="${id}"`), `${page} links to ${url}, which has no such section`);
+    }
+  }
+});
+
+test('The budget demo carries recorded runs that stay within their limits', () => {
+  const html = fs.readFileSync(path.join(SITE_ROOT, 'index.html'), 'utf8');
+  const runs = JSON.parse(html.match(/<script type="application\/json" id="runs">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(Object.keys(runs).length, 3);
+  for (const [question, { items, runs: steps }] of Object.entries(runs)) {
+    for (const [budget, used, picked] of steps) {
+      assert.ok(used <= budget, `${question}: ${used} tokens used of ${budget}`);
+      assert.ok(picked.every((i) => items[i]), `${question}: unknown item at ${budget}`);
+    }
+  }
+});
+
+test('Published files and addresses are all still here', () => {
   // Verify required HTML pages & preserved deployment assets
   const requiredPaths = [
     'CNAME',
@@ -145,6 +167,7 @@ test('Design system tokens and Supermemory-inspired HQ pages & assets are presen
     'benchmarks/index.html',
     'apps/index.html',
     'docs/index.html',
+    'mac/index.html',
     '404.html',
   ];
 

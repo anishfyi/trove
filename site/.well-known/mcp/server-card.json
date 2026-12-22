@@ -3,7 +3,7 @@
   "serverInfo": {
     "name": "trove",
     "title": "Trove — Local Repository Memory",
-    "version": "1.0.0",
+    "version": "0.2.0",
     "description": "Local-first repository and decision memory for coding agents: hybrid retrieval (FTS5 BM25, trigram vectors, Personalized PageRank, RRF) inside a token budget, with Secret Guard on every write.",
     "vendor": "Velofy",
     "homepage": "https://trove.velofy.co/",

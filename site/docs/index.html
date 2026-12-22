@@ -1,229 +1,38 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Documentation — Trove CLI, MCP, REST API, FFI &amp; Air-Gapped Deployment</title>
-  <meta name="description" content="Complete Trove documentation: Rust CLI reference, MCP server tools, v1 loopback REST API, Rust FFI, Swift and Kotlin SDKs, Self-Hosting, and Air-Gapped VPC deployment.">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Trove</title>
+<meta name="description" content="Install Trove, use it every day, and connect Claude Code or any agent that speaks MCP.">
+<link rel="canonical" href="https://trove.velofy.co/docs/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Trove by Velofy"><meta property="og:title" content="Set up Trove"><meta property="og:description" content="Install Trove, use it every day, and connect Claude Code or any agent that speaks MCP."><meta property="og:url" content="https://trove.velofy.co/docs/"><meta property="og:image" content="https://trove.velofy.co/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1a0f16" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/js/theme.js"></script>
+<link rel="stylesheet" href="/assets/css/site.css">
+
 </head>
 <body>
-  <div class="hq-shell">
-    <aside class="rail" aria-label="Primary Navigation">
-      <div>
-        <a href="/" class="rail-brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M4 6h16M12 6v13M7 12h10"/></svg>
-          </span>
-          <span>Trove</span><span class="brand-sub">DOCS</span>
-        </a>
-        <div class="rail-group-label">Overview</div>
-        <nav class="rail-nav">
-          <a class="rail-link" href="/"><span>Index</span><span class="rail-kbd">01</span></a>
-          <a class="rail-link" href="/app/"><span>Memory Studio</span><span class="rail-kbd">APP</span></a>
-          <a class="rail-link" href="/architecture/"><span>Architecture</span><span class="rail-kbd">02</span></a>
-          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span><span class="rail-kbd">03</span></a>
-          <a class="rail-link" href="/apps/"><span>Native Apps</span><span class="rail-kbd">04</span></a>
-          <a class="rail-link is-active" href="/docs/" aria-current="page"><span>Documentation</span><span class="rail-kbd">05</span></a>
-        </nav>
-        <div class="rail-group-label">Reference</div>
-        <nav class="rail-nav">
-          <a class="rail-link" href="#cli"><span>CLI Reference</span></a>
-          <a class="rail-link" href="#mcp"><span>MCP Server</span></a>
-          <a class="rail-link" href="#rest"><span>v1 REST API</span></a>
-          <a class="rail-link" href="#ffi"><span>Rust FFI / Swift / Kotlin</span></a>
-          <a class="rail-link" href="#self-hosting"><span>Self-Host &amp; Air-Gap</span></a>
-        </nav>
-      </div>
-      <div class="rail-footer">
-        <div class="rail-status"><span class="eyebrow-dot ok"></span><span>Zero-Auth Docs</span></div>
-        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
-          <span>Surface</span><span class="mono" data-theme-label>Paper</span>
-        </button>
-      </div>
-    </aside>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="wrap top"><a class="brand" href="/" aria-label="Trove, home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1a0f16"/><g fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"><path d="m16 6 9.6 4.9L16 15.8l-9.6-4.9z"/></g><path d="m6.4 16 9.6 4.9 9.6-4.9" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/><path d="m6.4 21 9.6 4.9 9.6-4.9" fill="none" stroke="#ff9fd2" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg>Trove</a><nav aria-label="Main"><a href="/architecture/" class=wide>How it works</a><a href="/benchmarks/" class=wide>Results</a><a href="/apps/" class=wide>Apps</a><a href="/docs/" aria-current=page>Docs</a><a href="/app/">Studio</a></nav><div class="top-end"><button class="theme" type="button" aria-label="Change the theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button></div></header>
+<main id="main">
+<section class="wrap open small"><h1>Set up Trove</h1><p>The short version. The <a href="https://velofy.co/trove/">full documentation</a> covers every command.</p></section><div class="wrap doc"><section id="install"><h2>Install</h2><p>You need git and Rust’s Cargo.</p><div class="code"><pre tabindex="0"><code>curl -fsSL https://trove.velofy.co/install.sh | bash</code></pre></div></section><section id="use"><h2>Everyday commands</h2><div class="code"><pre tabindex="0"><code>trove index<span class="c">                                # read the project into .trove/</span>
+trove query "auth sessions" --budget 2000<span class="c">  # code and summaries, within a limit</span>
+trove ask "why did we pick SQLite?"<span class="c">        # notes, docs and code, with sources</span>
+trove remember "Use WAL mode"<span class="c">              # save something</span>
+trove ship --out handoff<span class="c">                   # handoff docs, with secrets removed</span></code></pre></div></section><section id="claude"><h2>Claude Code</h2><p>The plugin loads your indexes when a session starts, and adds commands.</p><div class="code"><pre tabindex="0"><code>/plugin marketplace add anishfyi/trove
+/plugin install trove@velofy-trove</code></pre></div><div class="tbl"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>/trove:init</code></td><td>Starts a memory for the project, or for you</td></tr><tr><td><code>/trove:remember</code></td><td>Saves one thing</td></tr><tr><td><code>/trove:recall</code></td><td>Finds it again, with its source</td></tr><tr><td><code>/trove:index</code></td><td>Reads the project again</td></tr><tr><td><code>/trove:query</code></td><td>Searches code and summaries</td></tr><tr><td><code>/trove:ship</code></td><td>Writes handoff docs</td></tr></tbody></table></div></section><section id="mcp"><h2>Other agents, over MCP</h2><p>The command line includes a read-only MCP server. In an agent that takes a JSON config:</p><div class="code"><pre tabindex="0"><code>{
+  "mcpServers": {
+    "trove": { "command": "trove", "args": ["mcp", "serve"] }
+  }
+}</code></pre></div><div class="tbl"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>trove_ask</code></td><td>Answers with sources, within a token limit</td></tr><tr><td><code>trove_query</code></td><td>Returns code and summaries for a question</td></tr><tr><td><code>trove_status</code></td><td>Says how fresh the index is</td></tr><tr><td><code>trove_tools_search</code></td><td>Finds command-line tools you have installed</td></tr></tbody></table></div></section><section id="mac"><h2>The Mac app’s own server</h2><p>Trove for Mac has a separate memory, and its server can write as well as read.</p><div class="code"><pre tabindex="0"><code>claude mcp add trove -- /Applications/Trove.app/Contents/MacOS/trove-mcp</code></pre></div><p>Its tools are <code>trove_query</code>, <code>trove_node</code>, <code>trove_stats</code>, <code>trove_remember</code> and <code>trove_supersede</code>. Agents can read the <a href="/.well-known/mcp/server-card.json">server card</a>.</p></section><section id="serve"><h2>Run the Studio yourself</h2><p>This serves the Studio and an HTTP API on your own computer. Nothing is loaded from elsewhere.</p><div class="code"><pre tabindex="0"><code>trove serve<span class="c">    # then open http://127.0.0.1:7370/app/</span></code></pre></div><div class="tbl"><table><thead><tr><th>Address</th><th>What it does</th></tr></thead><tbody><tr><td><code>GET /api/health</code></td><td>Says whether the server is up</td></tr><tr><td><code>GET /api/v1/namespaces</code></td><td>Lists project areas</td></tr><tr><td><code>POST /api/v1/ns/{ns}/memories</code></td><td>Saves a memory. It isn’t checked for secrets</td></tr><tr><td><code>POST /api/v1/ns/{ns}/memories/{id}/supersede</code></td><td>Replaces a memory and keeps the old one</td></tr><tr><td><code>POST /api/v1/ns/{ns}/search</code></td><td>Searches. Add <code>as_of</code> to ask about a past date</td></tr><tr><td><code>POST /api/v1/ns/{ns}/recall</code></td><td>Searches within a limit</td></tr><tr><td><code>GET /api/v1/ns/{ns}/graph</code></td><td>Returns every memory and link</td></tr><tr><td><code>POST /api/mcp</code></td><td>Speaks MCP over HTTP</td></tr></tbody></table></div></section></div>
+</main>
+<section class="wrap family" aria-labelledby="family"><h2 id="family">More free tools from Velofy</h2><ul><li><a href="https://recuva.velofy.co/"><b>Recuva</b>Gets deleted files back, without writing to the disk.</a></li><li><a href="https://troy.velofy.co/"><b>Troy</b>A browser your AI agent can join, already signed in.</a></li><li><a href="https://glep.velofy.co/"><b>glep</b>Searches code without reading files that can’t match.</a></li><li><a href="https://terbium.velofy.co/"><b>terbium</b>Turns business documents into clean rows.</a></li><li><a href="https://curlreap.velofy.co/"><b>curl_reap</b>Fetches pages in Python the way a browser does.</a></li><li><a href="https://querion.velofy.co/"><b>Querion</b>Answers questions about your data, and only reads it.</a></li></ul></section>
+<footer class="wrap foot"><p>Trove is free and open source, under the MIT licence. Made by <a href="https://velofy.co/">Velofy</a>, a lab in Delhi.</p><ul><li><a href="/docs/">Documentation</a></li><li><a href="https://velofy.co/trove/changelog/">Changelog</a></li><li><a href="https://github.com/anishfyi/trove">Source code</a></li><li><a href="https://github.com/anishfyi/trove/issues">Report a problem</a></li></ul></footer>
+<script type="module" src="/assets/js/site.js"></script>
 
-    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
-    <aside id="mobile-drawer" class="mobile-drawer">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <a href="/" class="rail-brand" style="padding:0;"><span class="brand-mark">T</span><span>Trove Docs</span></a>
-          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
-        </div>
-        <nav class="rail-nav">
-          <a class="rail-link" href="/"><span>Index</span></a>
-          <a class="rail-link" href="/app/"><span>Memory Studio</span></a>
-          <a class="rail-link" href="/architecture/"><span>Architecture</span></a>
-          <a class="rail-link" href="/benchmarks/"><span>Benchmarks</span></a>
-          <a class="rail-link" href="/apps/"><span>Native Apps</span></a>
-          <a class="rail-link is-active" href="/docs/"><span>Documentation</span></a>
-        </nav>
-      </div>
-    </aside>
-
-    <div class="hq-main">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Menu">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
-          <span class="topbar-crumb"><strong>trove.velofy.co</strong> / documentation</span>
-        </div>
-        <div class="topbar-actions">
-          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false"><span class="mono" data-theme-label>Paper</span></button>
-          <a href="/agents.md" class="btn btn-sm">agents.md</a>
-          <a href="/app/" class="btn btn-sm btn-primary">Launch Studio</a>
-        </div>
-      </header>
-
-      <main>
-        <section class="hero-section">
-          <div class="section-inner">
-            <div class="eyebrow"><span class="eyebrow-dot"></span> Complete Technical Reference</div>
-            <h1 class="display-h1" style="margin-top:14px;">Trove Documentation</h1>
-            <p class="lead" style="margin-top:16px;">
-              Everything needed to index repositories with the Rust CLI, wire MCP into coding agents, integrate native Swift/Kotlin FFI, or deploy Trove inside an air-gapped VPC.
-            </p>
-          </div>
-        </section>
-
-        <!-- CLI -->
-        <section id="cli" class="section">
-          <div class="section-inner" style="display:flex;flex-direction:column;gap:22px;">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-dot"></span> 01 // Rust CLI &amp; Claude Code Plugin</div>
-              <h2 class="section-h2" style="margin-top:8px;">Install &amp; Core Commands</h2>
-            </div>
-            <div class="code-shell">
-              <div class="code-head">
-                <span class="mono" style="font-size:12px;">bash · CLI quickstart</span>
-                <button type="button" class="btn btn-sm" data-copy="curl -fsSL https://trove.velofy.co/install.sh | bash">Copy Installer</button>
-              </div>
-              <pre class="code-pre"><code># Install Rust CLI from source
-curl -fsSL https://trove.velofy.co/install.sh | bash
-
-# Build L1–L5 local index under .trove/
-trove index
-trove status
-
-# Progressive budgeted recall (offline by default: --provider none)
-trove query "auth session rotation" --budget 2000
-trove ask "why did we pick SQLite WAL?" --provider none
-
-# Record durable decisions &amp; export redacted handoff docs
-trove remember "Use WAL mode so MCP readers never stall during indexing"
-trove ship --out HANDOFF.md
-
-# Claude Code plugin commands
-/plugin marketplace add anishfyi/trove
-/plugin install trove@velofy-trove
-# -> /trove:init, /trove:remember, /trove:recall, /trove:index, /trove:query, /trove:render</code></pre>
-            </div>
-          </div>
-        </section>
-
-        <!-- MCP -->
-        <section id="mcp" class="section" style="background:var(--page);">
-          <div class="section-inner" style="display:flex;flex-direction:column;gap:22px;">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-dot"></span> 02 // Model Context Protocol</div>
-              <h2 class="section-h2" style="margin-top:8px;">Five Focused Tools + Server Card</h2>
-              <p class="lead" style="margin-top:10px;">
-                Bundled stdio binary at <code>/Applications/Trove.app/Contents/MacOS/trove-mcp</code> or JSON-RPC over <code>POST http://127.0.0.1:7370/api/mcp</code>. Machine-readable card at <a href="/.well-known/mcp/server-card.json" style="color:var(--blue);text-decoration:underline;">/.well-known/mcp/server-card.json</a>.
-              </p>
-            </div>
-            <div class="bench-table-card">
-              <table class="data-table">
-                <thead><tr><th>Tool</th><th>Mode</th><th>Secret Guard</th><th>Purpose</th></tr></thead>
-                <tbody>
-                  <tr><td class="mono">trove_query</td><td>Read-only</td><td>N/A</td><td>Budgeted hybrid recall over layers &amp; memories</td></tr>
-                  <tr><td class="mono">trove_node</td><td>Read-only</td><td>N/A</td><td>Inspect a specific document/memory node &amp; lineage</td></tr>
-                  <tr><td class="mono">trove_stats</td><td>Read-only</td><td>N/A</td><td>Index counts, WAL health, and namespace breakdown</td></tr>
-                  <tr><td class="mono">trove_remember</td><td>Write</td><td>Enforced</td><td>Create an atomic memory node with class &amp; tags</td></tr>
-                  <tr><td class="mono">trove_supersede</td><td>Write</td><td>Enforced</td><td>Atomically replace a memory and link an <code>updates</code> edge</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- REST -->
-        <section id="rest" class="section">
-          <div class="section-inner" style="display:flex;flex-direction:column;gap:22px;">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-dot"></span> 03 // Local Loopback HTTP v1 API</div>
-              <h2 class="section-h2" style="margin-top:8px;">Endpoints on <code>127.0.0.1:7370</code></h2>
-            </div>
-            <div class="code-shell">
-              <div class="code-head"><span class="mono" style="font-size:12px;">HTTP / JSON</span></div>
-              <pre class="code-pre"><code>GET  /api/health                 # Liveness &amp; vault path check (used by HQ Studio)
-GET  /api/v1/graph               # Full documents, memories, and typed edges snapshot
-POST /api/v1/recall              # { "query": "...", "mode": "hybrid", "budget": 4000 }
-POST /api/v1/memories            # Secret-Guard-checked memory creation
-POST /api/v1/memories/:id/supersede
-GET  /api/v1/profile             # Always-on Static Facts + Dynamic Context + Buckets
-POST /api/mcp                    # JSON-RPC 2.0 MCP endpoint</code></pre>
-            </div>
-          </div>
-        </section>
-
-        <!-- FFI -->
-        <section id="ffi" class="section" style="background:var(--page);">
-          <div class="section-inner" style="display:flex;flex-direction:column;gap:22px;">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-dot"></span> 04 // Native SDKs</div>
-              <h2 class="section-h2" style="margin-top:8px;">Rust FFI, Swift XCFramework &amp; Kotlin JNI</h2>
-            </div>
-            <div class="bento-grid">
-              <article class="bento-card span-6">
-                <span class="badge badge-blue">SWIFT · MACOS / IOS</span>
-                <h3>XCFramework via UniFFI</h3>
-                <pre class="code-pre" style="border-radius:10px;border:1px solid var(--rule);"><code>import TroveCore
-let vault = try TroveVault(path: dbURL)
-let result = try await vault.recall(query: "sync mesh", budgetChars: 3000)</code></pre>
-              </article>
-              <article class="bento-card span-6">
-                <span class="badge badge-dreaming">KOTLIN · ANDROID</span>
-                <h3>JNI Shared Library</h3>
-                <pre class="code-pre" style="border-radius:10px;border:1px solid var(--rule);"><code>import co.velofy.trove.TroveVault
-val vault = TroveVault.open(filesDir.resolve("memory.sqlite"))
-val result = vault.recall(query = "sync mesh", budgetChars = 3000)</code></pre>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <!-- SELF-HOSTING & AIR-GAPPED -->
-        <section id="self-hosting" class="night-zone" data-night>
-          <div class="section-inner" style="display:flex;flex-direction:column;gap:22px;">
-            <div>
-              <div class="eyebrow"><span class="eyebrow-dot ok"></span> 05 // Self-Hosting &amp; Air-Gapped VPC</div>
-              <h2 class="section-h2" style="margin-top:8px;">Zero-egress deployment with embedded Studio.</h2>
-              <p class="lead" style="margin-top:10px;">
-                Because Trove HQ Studio is 100% zero-build static HTML/CSS/ES modules, <code>trove serve</code> embeds and serves it directly from your private network with zero external CDN requirements.
-              </p>
-            </div>
-            <div class="code-shell">
-              <div class="code-head"><span class="mono" style="font-size:12px;">Air-gapped VPC server startup</span></div>
-              <pre class="code-pre"><code># Bind to internal VPC interface with strict offline mode &amp; Secret Guard
-TROVE_OFFLINE=1 \
-TROVE_SECRET_GUARD=strict \
-trove serve --bind 127.0.0.1:7370 --vault /var/lib/trove/memory.sqlite --static-dir ./site</code></pre>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer class="hq-footer">
-        <div><strong>Trove</strong> by Velofy · MIT License</div>
-        <div class="footer-links">
-          <a href="/">Home</a><a href="/app/">Studio</a><a href="/architecture/">Architecture</a><a href="/benchmarks/">Benchmarks</a><a href="/apps/">Apps</a>
-        </div>
-      </footer>
-    </div>
-  </div>
-  <script type="module" src="/assets/js/landing.js"></script>
 </body>
 </html>

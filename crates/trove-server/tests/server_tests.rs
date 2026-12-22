@@ -65,8 +65,10 @@ async fn test_embedded_hq_studio_and_site_assets() {
         ("/", "text/html", "Trove"),
         ("/app", "text/html", "Trove Studio"),
         ("/app/", "text/html", "studio-graph-canvas"),
-        ("/assets/css/supermemory-hq.css", "text/css", "Trove HQ"),
-        ("/assets/js/fluid-canvas.js", "text/javascript", "canvas"),
+        ("/assets/css/site.css", "text/css", "--accent"),
+        ("/assets/css/studio.css", "text/css", "Trove Studio"),
+        ("/assets/js/site.js", "text/javascript", "theme"),
+        ("/assets/js/trove.js", "text/javascript", "budget"),
         (
             "/assets/js/memory-graph.js",
             "text/javascript",
@@ -77,7 +79,6 @@ async fn test_embedded_hq_studio_and_site_assets() {
             "text/javascript",
             "TroveHQClient",
         ),
-        ("/assets/js/landing.js", "text/javascript", "function"),
         ("/assets/js/studio.js", "text/javascript", "TroveStudioApp"),
         ("/favicon.svg", "image/svg+xml", "<svg"),
     ];
@@ -119,6 +120,41 @@ async fn test_embedded_hq_studio_and_site_assets() {
             "GET {path} body did not contain {expected_snippet:?}"
         );
     }
+}
+
+/// Every file the embedded pages ask for must be embedded too: `trove serve`
+/// has no other place to get it from.
+#[tokio::test]
+async fn test_embedded_pages_load_only_embedded_files() {
+    let app = test_app();
+    for page in ["/", "/app/"] {
+        let html = response_text(app.clone().oneshot(get_req(page)).await.unwrap()).await;
+        let mut found = 0;
+        for attr in [
+            "src=\"/",
+            "href=\"/assets/",
+            "href=\"/fonts/",
+            "href=\"/favicon",
+        ] {
+            for (at, _) in html.match_indices(attr) {
+                let from = at + attr.find('/').unwrap();
+                let path = html[from..].split('"').next().unwrap();
+                let resp = app.clone().oneshot(get_req(path)).await.unwrap();
+                assert_eq!(resp.status(), StatusCode::OK, "{page} needs {path}");
+                found += 1;
+            }
+        }
+        assert!(found >= 3, "{page} should load its styles and scripts");
+    }
+
+    let font = app
+        .clone()
+        .oneshot(get_req("/fonts/onest.woff2"))
+        .await
+        .unwrap();
+    assert_eq!(font.headers()[header::CONTENT_TYPE], "font/woff2");
+    let missing = app.oneshot(get_req("/assets/js/nope.js")).await.unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

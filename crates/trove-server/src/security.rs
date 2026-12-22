@@ -10,10 +10,10 @@ use crate::error::ApiError;
 use crate::AppState;
 
 pub const CSP: &str = "default-src 'self'; script-src 'self'; \
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+    style-src 'self' 'unsafe-inline'; \
     img-src 'self' data:; \
     connect-src 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*; \
-    font-src 'self' https://fonts.gstatic.com; \
+    font-src 'self'; \
     object-src 'none'; base-uri 'self'; form-action 'self'; \
     frame-ancestors 'none'";
 
