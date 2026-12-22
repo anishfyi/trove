@@ -1,7 +1,7 @@
 /**
- * Trove HQ Studio (/app/) — Deep Interactive Memory Workspace
- * Connects automatically to local trove-server (127.0.0.1:7370 / same-origin)
- * or runs the full in-browser hybrid memory engine with zero sign-in.
+ * Trove Studio (/app/): a project's memories as a map, a list, a search and a profile.
+ * Uses Trove on this computer when it is running (same origin or 127.0.0.1:7370),
+ * and otherwise a full engine in the browser, with sample data and no account.
  */
 
 import {
@@ -11,7 +11,6 @@ import {
   MemoryGraphCanvas,
 } from './memory-graph.js';
 import { TroveHQClient } from './trove-engine-client.js';
-import { initEditorialChrome, showToast } from './landing.js';
 
 const DREAM_SAMPLES = {
   incident: `Decision: Switched the auth refresh token store from Redis volatile-lru to SQLite WAL with monotonic generation counters.
@@ -33,8 +32,49 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const KIND_NAMES = {
+  fact: 'Fact', decision: 'Decision', preference: 'Preference', convention: 'Convention',
+  gotcha: 'Gotcha', episode: 'Episode', reference: 'Document',
+};
+const kindName = (item) => (item.kind === 'document' ? 'Document' : KIND_NAMES[item.memoryClass] || item.memoryClass);
+const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function showToast(message) {
+  let toast = document.getElementById('studio-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'studio-toast';
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('is-show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('is-show'), 2600);
+}
+
+/** Light or dark: the saved choice, or the system's. The map redraws when `is-night` changes. */
+function initTheme() {
+  const root = document.documentElement;
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  const button = document.querySelector('.theme');
+  const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : system.matches);
+  const apply = () => {
+    root.classList.toggle('is-night', isDark());
+    button?.setAttribute('aria-label', isDark() ? 'Use the light theme' : 'Use the dark theme');
+  };
+  button?.addEventListener('click', () => {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('theme', root.dataset.theme); } catch { /* private window */ }
+    apply();
+  });
+  system.addEventListener('change', apply);
+  apply();
+}
+
 function formatDate(iso) {
-  if (!iso) return '—';
+  if (!iso) return '';
   return String(iso).slice(0, 10);
 }
 
@@ -74,7 +114,7 @@ class TroveStudioApp {
   }
 
   async init() {
-    initEditorialChrome();
+    initTheme();
     this._bindNavigation();
     this._bindGraphControls();
     this._bindMemoriesControls();
@@ -93,7 +133,7 @@ class TroveStudioApp {
         mode: this.graphFilters.mode,
         onSelect: (node, lineage) => this.renderInspector(node, lineage),
         onOpen: (node) => {
-          if (node) showToast(`Focused ${node.kind}: ${node.title}`);
+          if (node) showToast(node.title);
         },
       });
     }
@@ -111,23 +151,16 @@ class TroveStudioApp {
 
   async checkConnection(notify = true) {
     const badge = document.getElementById('studio-conn-badge');
-    const railStatus = document.getElementById('studio-rail-status');
     const res = await this.client.detectLiveServer();
     const isLive = res.mode === 'live';
+    const where = isLive ? res.endpoint.replace(/^https?:\/\//, '') : '';
 
     if (badge) {
-      badge.className = isLive ? 'badge badge-ok' : 'badge badge-blue';
-      badge.innerHTML = `<span class="eyebrow-dot ${isLive ? 'ok' : ''}"></span> ${
-        isLive ? `Connected to ${res.endpoint.replace(/^https?:\/\//, '')}` : 'In-Browser Engine'
-      }`;
-    }
-    if (railStatus) {
-      railStatus.innerHTML = `<span class="eyebrow-dot ${isLive ? 'ok' : ''}"></span> ${
-        isLive ? 'Live Loopback Sync' : 'Local Browser Vault'
-      }`;
+      badge.classList.toggle('live', isLive);
+      badge.textContent = isLive ? `Connected to ${where}` : 'Sample data, in this browser';
     }
     if (notify) {
-      showToast(isLive ? `Connected to ${res.endpoint}` : 'Running local in-browser memory engine');
+      showToast(isLive ? `Connected to ${where}` : 'Trove isn’t running on this computer');
     }
   }
 
@@ -136,12 +169,10 @@ class TroveStudioApp {
       btn.addEventListener('click', () => {
         const view = btn.getAttribute('data-studio-view');
         this.switchView(view);
-        document.getElementById('mobile-drawer')?.classList.remove('is-open');
-        document.getElementById('mobile-backdrop')?.classList.remove('is-open');
       });
     });
 
-    document.getElementById('studio-reconnect-btn')?.addEventListener('click', () => {
+    document.getElementById('studio-conn-badge')?.addEventListener('click', () => {
       this.checkConnection(true);
     });
   }
@@ -152,23 +183,13 @@ class TroveStudioApp {
 
     document.querySelectorAll('[data-studio-view]').forEach((btn) => {
       const active = btn.getAttribute('data-studio-view') === view;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-current', active ? 'page' : 'false');
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
 
-    document.querySelectorAll('.studio-view').forEach((sec) => {
+    document.querySelectorAll('.view').forEach((sec) => {
       sec.classList.toggle('is-active', sec.id === `view-${view}`);
     });
-
-    const crumb = document.getElementById('studio-view-crumb');
-    const labels = {
-      graph: 'Memory Graph',
-      memories: 'Memories & Books',
-      recall: 'Hybrid Recall Workbench',
-      profile: 'Profile Brain',
-      dream: 'Ingest & Dream Studio',
-    };
-    if (crumb) crumb.textContent = labels[view] || view;
 
     if (view === 'graph' && this.graphCanvas) {
       requestAnimationFrame(() => {
@@ -180,8 +201,8 @@ class TroveStudioApp {
 
   refreshNamespaceSelectors() {
     const namespaces = this.client.getNamespaces();
-    const opts = ['<option value="all">All namespaces</option>']
-      .concat(namespaces.map((ns) => `<option value="${escapeHtml(ns)}">ns/${escapeHtml(ns)}</option>`))
+    const opts = ['<option value="all">Every area</option>']
+      .concat(namespaces.map((ns) => `<option value="${escapeHtml(ns)}">${escapeHtml(ns)}</option>`))
       .join('');
 
     for (const id of ['graph-ns-select', 'mem-ns-select', 'recall-ns-select', 'profile-ns-select']) {
@@ -212,10 +233,10 @@ class TroveStudioApp {
     const elDream = document.getElementById('count-dream');
     if (elGraph) elGraph.textContent = String(snap.documents.length + snap.memories.length);
     if (elMems) elMems.textContent = String(activeMems);
-    if (elDream) elDream.textContent = String(snap.pendingDerivations.length);
+    if (elDream) elDream.textContent = snap.pendingDerivations.length ? String(snap.pendingDerivations.length) : '';
   }
 
-  /* ======================== 1. MEMORY GRAPH ======================== */
+  /* Map */
 
   _bindGraphControls() {
     document.querySelectorAll('[data-graph-mode]').forEach((btn) => {
@@ -273,89 +294,36 @@ class TroveStudioApp {
     this.selectedGraphNodeId = node?.id || null;
 
     if (!node) {
-      panel.innerHTML = `
-        <div class="eyebrow"><span class="eyebrow-dot"></span> Inspector</div>
-        <p style="font-size:13.5px;color:var(--ink-68);margin:6px 0 0;">
-          Click any rounded-rectangle document or hexagonal memory node to inspect lineage, revision history, and actions.
-        </p>
-      `;
+      panel.innerHTML = '<p class="kind">Choose a memory to see what it says, what it replaced, and what it connects to.</p>';
       return;
     }
 
-    const statusBadge =
-      node.status === 'superseded'
-        ? '<span class="badge badge-err">superseded</span>'
-        : node.status === 'forgotten'
-        ? '<span class="badge">forgotten</span>'
-        : '<span class="badge badge-ok">active</span>';
-
-    const shapeBadge =
-      node.kind === 'document'
-        ? '<span class="badge badge-blue">DOC · RECT</span>'
-        : `<span class="badge badge-dreaming">HEX · ${escapeHtml(node.memoryClass)}</span>`;
-
-    const renderRelList = (title, items) => {
-      if (!items.length) return '';
-      return `
-        <div class="inspector-section">
-          <div class="eyebrow">${title} (${items.length})</div>
-          ${items
+    const rel = (title, items, note) =>
+      items.length
+        ? `<div class="rel"><h4>${title}</h4>${items
             .map(
-              (n) => `
-            <button type="button" class="lineage-item" data-jump-node="${escapeHtml(n.id)}">
-              <span>${escapeHtml(n.title)}</span>
-              <span class="mono" style="font-size:10.5px;color:var(--ink-45);">${n.kind === 'document' ? 'DOC' : escapeHtml(n.memoryClass)}</span>
-            </button>`
+              (n) => `<button type="button" data-jump-node="${escapeHtml(n.id)}">${escapeHtml(n.title)}<span>${escapeHtml(note(n))}</span></button>`
             )
-            .join('')}
-        </div>`;
-    };
-
-    const revHtml =
-      lineage?.revisionChain?.length > 1
-        ? `
-        <div class="inspector-section">
-          <div class="eyebrow">Revision Timeline (${lineage.revisionChain.length})</div>
-          ${lineage.revisionChain
-            .map(
-              (r) => `
-            <button type="button" class="lineage-item" data-jump-node="${escapeHtml(r.id)}">
-              <span><strong>v${r.version || 1}</strong> · ${escapeHtml(r.title)}</span>
-              <span class="mono" style="font-size:10.5px;color:${r.superseded ? 'var(--err)' : 'var(--ok)'};">${r.superseded ? 'OLD' : 'HEAD'}</span>
-            </button>`
-            )
-            .join('')}
-        </div>`
+            .join('')}</div>`
         : '';
+    const chain = lineage?.revisionChain?.length > 1 ? lineage.revisionChain : [];
+    const status = { superseded: ', replaced', forgotten: ', forgotten' }[node.status] || '';
 
-    const actionsHtml =
-      node.kind === 'memory'
-        ? `
-        <div class="inspector-section">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-open-supersede">Supersede Memory</button>
-            <button type="button" class="btn btn-sm" id="btn-forget-node">Forget</button>
-          </div>
-        </div>`
-        : '';
-
-    panel.innerHTML = `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        ${shapeBadge}
-        ${statusBadge}
-        <span class="badge">ns/${escapeHtml(node.namespace)}</span>
-      </div>
-      <h3 class="serif" style="margin:6px 0 0;font-size:1.38rem;line-height:1.2;">${escapeHtml(node.title)}</h3>
-      <div class="mono" style="font-size:11px;color:var(--ink-45);">
-        id: ${escapeHtml(node.id)} · ${formatDate(node.createdAt)} ${node.version ? `· v${node.version}` : ''}
-      </div>
-      <p style="font-size:13.5px;line-height:1.6;color:var(--ink-86);margin:0;">${escapeHtml(node.content)}</p>
-      ${actionsHtml}
-      ${revHtml}
-      ${renderRelList('Parents (Incoming)', lineage?.parents || [])}
-      ${renderRelList('Children (Outgoing)', lineage?.children || [])}
-      ${renderRelList('Siblings (Shared Origin)', lineage?.siblings || [])}
-    `;
+    panel.innerHTML = `<div class="item">
+      <p class="kind"><b>${escapeHtml(kindName(node))}</b> in ${escapeHtml(node.namespace)}${status}</p>
+      <h3>${escapeHtml(node.title)}</h3>
+      <p>${escapeHtml(node.content)}</p>
+      <p class="fine">Saved ${formatDate(node.createdAt)}${node.version ? `, version ${node.version}` : ''}</p>
+      ${
+        node.kind === 'memory'
+          ? '<div class="row"><button type="button" class="btn main" id="btn-open-supersede">Replace</button><button type="button" class="btn" id="btn-forget-node">Forget</button></div>'
+          : ''
+      }
+      ${rel('Versions', chain, (r) => (r.superseded ? `version ${r.version || 1}` : 'current'))}
+      ${rel('Comes from', lineage?.parents || [], kindName)}
+      ${rel('Leads to', lineage?.children || [], kindName)}
+      ${rel('Shares a source with', lineage?.siblings || [], kindName)}
+    </div>`;
 
     panel.querySelectorAll('[data-jump-node]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -369,12 +337,12 @@ class TroveStudioApp {
 
     panel.querySelector('#btn-forget-node')?.addEventListener('click', () => {
       this.client.forgetMemory(node.id);
-      showToast(`Marked "${node.title}" as forgotten`);
+      showToast('Forgotten. You can still show it on the map.');
       this.renderAll();
     });
   }
 
-  /* ======================== 2. MEMORIES & BOOKS ======================== */
+  /* Memories */
 
   _bindMemoriesControls() {
     document.querySelectorAll('[data-mem-layout]').forEach((btn) => {
@@ -434,63 +402,23 @@ class TroveStudioApp {
       this.memView.selectedId = rows[0]?.id || null;
     }
 
-    if (this.memView.layout === 'table') {
-      container.innerHTML = `
-        <div style="border-radius:12px;border:1px solid var(--rule-2);background:var(--bg);overflow-x:auto;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Namespace</th>
-                <th>Status</th>
-                <th>Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows
-                .map(
-                  (r) => `
-                <tr data-pick-mem="${escapeHtml(r.id)}" style="cursor:pointer;${
-                    r.id === this.memView.selectedId ? 'background:var(--tint);' : ''
-                  }">
-                  <td><strong>${escapeHtml(r.title)}</strong></td>
-                  <td class="mono">${r.kind === 'document' ? 'BOOK/DOC' : escapeHtml(r.memoryClass)}</td>
-                  <td class="mono">ns/${escapeHtml(r.namespace || 'core')}</td>
-                  <td class="mono">${escapeHtml(r.status)}</td>
-                  <td class="mono">${formatDate(r.createdAt)}</td>
-                </tr>`
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>`;
+    const picked = (r) => (r.id === this.memView.selectedId ? 'is-selected' : '');
+    const area = (r) => escapeHtml(r.namespace || 'core');
+    if (!rows.length) {
+      container.innerHTML = '<p class="none">Nothing matches. Try fewer words, or another kind.</p>';
+    } else if (this.memView.layout === 'table') {
+      container.innerHTML = `<div class="tbl"><table><thead><tr><th>Title</th><th>Kind</th><th>Area</th><th>Status</th><th>Saved</th></tr></thead><tbody>${rows
+        .map(
+          (r) => `<tr class="${picked(r)}" data-pick-mem="${escapeHtml(r.id)}"><td><button type="button">${escapeHtml(r.title)}</button></td><td>${escapeHtml(kindName(r))}</td><td>${area(r)}</td><td>${r.status === 'superseded' ? 'Replaced' : 'In use'}</td><td>${formatDate(r.createdAt)}</td></tr>`
+        )
+        .join('')}</tbody></table></div>`;
     } else {
-      const clsName = this.memView.layout === 'list' ? 'mem-cards-list' : 'mem-cards-grid';
-      container.innerHTML = `
-        <div class="${clsName}">
-          ${rows
-            .map(
-              (r) => `
-            <button type="button" class="mem-card ${r.id === this.memView.selectedId ? 'is-selected' : ''} ${
-                r.status === 'superseded' ? 'is-superseded' : ''
-              }" data-pick-mem="${escapeHtml(r.id)}">
-              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-                <span class="badge ${r.kind === 'document' ? 'badge-blue' : ''}">${
-                r.kind === 'document' ? 'DOC' : escapeHtml(r.memoryClass)
-              }</span>
-                <span class="mono" style="font-size:10.5px;color:var(--ink-45);">ns/${escapeHtml(r.namespace || 'core')} · v${
-                r.version || 1
-              }</span>
-              </div>
-              <div style="font-weight:600;font-size:14px;color:var(--ink);">${escapeHtml(r.title)}</div>
-              <div style="font-size:12.8px;color:var(--ink-68);line-height:1.5;">${escapeHtml(
-                (r.content || '').slice(0, 128)
-              )}${(r.content || '').length > 128 ? '…' : ''}</div>
-            </button>`
-            )
-            .join('')}
-        </div>`;
+      container.innerHTML = `<div class="cards ${this.memView.layout === 'list' ? 'list' : ''}">${rows
+        .map((r) => {
+          const text = r.content || '';
+          return `<button type="button" class="${picked(r)} ${r.status === 'superseded' ? 'is-superseded' : ''}" data-pick-mem="${escapeHtml(r.id)}"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(kindName(r))} in ${area(r)}</span><span>${escapeHtml(text.slice(0, 128))}${text.length > 128 ? '…' : ''}</span></button>`;
+        })
+        .join('')}</div>`;
     }
 
     container.querySelectorAll('[data-pick-mem]').forEach((el) => {
@@ -506,48 +434,21 @@ class TroveStudioApp {
   renderSidePeek(item) {
     const peek = document.getElementById('memories-side-peek');
     if (!peek) return;
-    if (!item) {
-      peek.innerHTML = '<div class="eyebrow">Side-Peek Reader</div><p style="font-size:13px;color:var(--ink-60);">No items match the current filter.</p>';
-      return;
-    }
+    peek.hidden = !item;
+    if (!item) return;
 
     const revHistory = item.kind === 'memory' ? this.client.getRevisionHistory(item.id) : [];
-    let diffHtml = '';
-    if (revHistory.length > 1) {
-      const latest = revHistory[0];
-      const previous = revHistory[1];
-      diffHtml = `
-        <div class="inspector-section">
-          <div class="eyebrow">Revision Diff (v${previous.version || 1} → v${latest.version || 2})</div>
-          <div class="diff-box">
-            <div class="diff-del">- ${escapeHtml(previous.content)}</div>
-            <div class="diff-add">+ ${escapeHtml(latest.content)}</div>
-          </div>
-        </div>`;
-    }
-
+    const change =
+      revHistory.length > 1
+        ? `<div class="rel"><h4>What changed</h4><div class="diff"><del>${escapeHtml(revHistory[1].content)}</del><ins>${escapeHtml(revHistory[0].content)}</ins></div></div>`
+        : '';
     peek.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="badge badge-blue">${item.kind === 'document' ? 'DOCUMENT / BOOK' : escapeHtml(item.memoryClass.toUpperCase())}</span>
-        <span class="mono" style="font-size:11px;color:var(--ink-45);">${formatDate(item.createdAt)}</span>
-      </div>
-      <h3 class="serif" style="margin:0;font-size:1.45rem;line-height:1.18;">${escapeHtml(item.title)}</h3>
-      <p style="margin:0;font-size:13.5px;line-height:1.65;color:var(--ink-86);">${escapeHtml(item.content)}</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        ${(item.tags || []).map((t) => `<span class="badge">#${escapeHtml(t)}</span>`).join('')}
-      </div>
-      ${diffHtml}
-      ${
-        item.kind === 'memory'
-          ? `<div style="display:flex;gap:8px;padding-top:6px;">
-              <button type="button" class="btn btn-primary btn-sm" id="peek-supersede-btn">Supersede</button>
-              <button type="button" class="btn btn-sm" id="peek-jump-graph-btn">Inspect in Graph</button>
-            </div>`
-          : `<div style="padding-top:6px;">
-              <button type="button" class="btn btn-sm" id="peek-jump-graph-btn">Inspect in Graph</button>
-            </div>`
-      }
-    `;
+      <p class="kind"><b>${escapeHtml(kindName(item))}</b> saved ${formatDate(item.createdAt)}</p>
+      <h3>${escapeHtml(item.title)}</h3>
+      <p>${escapeHtml(item.content)}</p>
+      ${(item.tags || []).length ? `<p class="fine">Tagged ${item.tags.map(escapeHtml).join(', ')}</p>` : ''}
+      ${change}
+      <div class="row">${item.kind === 'memory' ? '<button type="button" class="btn main" id="peek-supersede-btn">Replace</button>' : ''}<button type="button" class="btn" id="peek-jump-graph-btn">Show on the map</button></div>`;
 
     peek.querySelector('#peek-supersede-btn')?.addEventListener('click', () => {
       this.openSupersedeModal(item.id);
@@ -558,7 +459,7 @@ class TroveStudioApp {
     });
   }
 
-  /* ======================== 3. HYBRID RECALL WORKBENCH ======================== */
+  /* Recall */
 
   _bindRecallControls() {
     const qInput = document.getElementById('recall-query-input');
@@ -593,8 +494,17 @@ class TroveStudioApp {
 
     budgetSlider?.addEventListener('input', (e) => {
       this.recallState.budget = Number(e.target.value);
-      if (budgetReadout) budgetReadout.textContent = `${this.recallState.budget.toLocaleString()} chars`;
+      if (budgetReadout) budgetReadout.textContent = `${this.recallState.budget.toLocaleString()} characters`;
       this.renderRecall();
+    });
+
+    document.getElementById('pack-copy')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('recall-context-pack').textContent);
+        showToast('Copied');
+      } catch {
+        showToast('Your browser blocked copying. Select the text instead.');
+      }
     });
 
     document.getElementById('recall-ns-select')?.addEventListener('change', (e) => {
@@ -610,61 +520,23 @@ class TroveStudioApp {
     const statsEl = document.getElementById('recall-pack-stats');
 
     if (statsEl) {
-      statsEl.textContent = `${res.usedChars.toLocaleString()} / ${res.budget.toLocaleString()} chars packed · ${
-        res.hits.filter((h) => h.packed).length
-      } included · ${res.droppedCount} trimmed`;
+      const kept = res.hits.filter((h) => h.packed).length;
+      statsEl.textContent = `${plural(kept, 'item')}, ${res.usedChars.toLocaleString()} of ${res.budget.toLocaleString()} characters${res.droppedCount ? `. ${res.droppedCount} didn’t fit.` : '.'}`;
     }
-    if (packEl) {
-      packEl.textContent = res.packedText || '// No matching context within budget';
-    }
-
+    if (packEl) packEl.textContent = res.packedText || 'Nothing matches within this limit.';
     if (!hitsEl) return;
-    hitsEl.innerHTML = res.hits
-      .slice(0, 8)
-      .map(
-        (h, idx) => `
-      <div class="rrf-hit" style="${h.packed ? '' : 'opacity:0.55;border-style:dashed;'}">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;">
-          <div style="display:flex;gap:7px;align-items:center;">
-            <span class="mono" style="font-size:11px;color:var(--blue);font-weight:600;">#${idx + 1}</span>
-            <span class="badge ${h.packed ? 'badge-ok' : ''}">${h.packed ? 'PACKED' : 'OVER BUDGET'}</span>
-            <span class="badge">${h.kind === 'document' ? 'DOC' : escapeHtml(h.memoryClass)}</span>
-          </div>
-          <span class="mono" style="font-size:11.5px;color:var(--ink);">RRF ${h.scores.rrf.toFixed(3)}</span>
-        </div>
-        <div style="font-weight:600;font-size:14px;">${escapeHtml(h.title)}</div>
-        <div style="font-size:12.8px;color:var(--ink-68);line-height:1.5;">${escapeHtml(h.content)}</div>
-        <div class="rrf-bars">
-          <div class="rrf-bar-item">
-            <span>BM25 ${Math.round(h.scores.bm25 * 100)}%</span>
-            <div class="rrf-track"><div class="rrf-fill" style="width:${Math.round(h.scores.bm25 * 100)}%"></div></div>
-          </div>
-          <div class="rrf-bar-item">
-            <span>VEC ${Math.round(h.scores.vector * 100)}%</span>
-            <div class="rrf-track"><div class="rrf-fill vec" style="width:${Math.round(h.scores.vector * 100)}%"></div></div>
-          </div>
-          <div class="rrf-bar-item">
-            <span>GRAPH ${Math.round(h.scores.graph * 100)}%</span>
-            <div class="rrf-track"><div class="rrf-fill graph" style="width:${Math.round(h.scores.graph * 100)}%"></div></div>
-          </div>
-          <div class="rrf-bar-item">
-            <span>REC ${Math.round(h.scores.recency * 100)}%</span>
-            <div class="rrf-track"><div class="rrf-fill rec" style="width:${Math.round(h.scores.recency * 100)}%"></div></div>
-          </div>
-        </div>
-        ${
-          h.citations.length
-            ? `<div class="mono" style="font-size:10.5px;color:var(--ink-45);">
-                Citations: ${h.citations.map((c) => `${c.edgeType}→${escapeHtml(c.otherId)}`).join(' · ')}
-               </div>`
-            : ''
-        }
-      </div>`
-      )
-      .join('');
+
+    const meter = (name, v) => `<span>${name}<i style="--v:${Math.round(v * 100)}%"></i></span>`;
+    hitsEl.innerHTML =
+      res.hits
+        .slice(0, 8)
+        .map(
+          (h) => `<div class="hit ${h.packed ? '' : 'out'}"><b>${escapeHtml(h.title)}</b><p>${escapeHtml(h.content)}</p><div class="meters">${meter('Words', h.scores.bm25)}${meter('Meaning', h.scores.vector)}${meter('Links', h.scores.graph)}${meter('Freshness', h.scores.recency)}</div><p class="fine">${escapeHtml(kindName(h))}${h.packed ? '' : ', over the limit'}</p></div>`
+        )
+        .join('') || '<p class="none">Nothing matches. Try other words.</p>';
   }
 
-  /* ======================== 4. PROFILE BRAIN ======================== */
+  /* Profile */
 
   _bindProfileControls() {
     document.getElementById('profile-ns-select')?.addEventListener('change', (e) => {
@@ -675,7 +547,7 @@ class TroveStudioApp {
     document.getElementById('profile-rebuild-btn')?.addEventListener('click', () => {
       this.client.rebuildProfile(this.profileNamespace);
       this.renderProfile();
-      showToast('Rebuilt Always-On Profile Brain');
+      showToast('Profile rebuilt');
     });
   }
 
@@ -683,28 +555,15 @@ class TroveStudioApp {
     const prof = this.client.getProfile(this.profileNamespace);
     const meta = document.getElementById('profile-meta');
     if (meta) {
-      meta.textContent = `${prof.totals.activeMemories} active memories · ${prof.totals.edges} typed edges · rebuilt ${prof.rebuiltAt.slice(11, 19)} UTC`;
+      meta.textContent = `Drawn from ${plural(prof.totals.activeMemories, 'memory', 'memories')} and ${plural(prof.totals.edges, 'link')}.`;
     }
 
     const renderList = (id, items) => {
       const el = document.getElementById(id);
       if (!el) return;
-      if (!items.length) {
-        el.innerHTML = '<li style="color:var(--ink-45);">No entries in this bucket yet.</li>';
-        return;
-      }
-      el.innerHTML = items
-        .map(
-          (m) => `
-        <li>
-          <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:3px;">
-            <strong>${escapeHtml(m.title)}</strong>
-            <span class="mono" style="font-size:10.5px;color:var(--blue);">${escapeHtml(m.memoryClass || 'fact')}</span>
-          </div>
-          <div style="color:var(--ink-68);font-size:12.5px;">${escapeHtml(m.content)}</div>
-        </li>`
-        )
-        .join('');
+      el.innerHTML = items.length
+        ? items.map((m) => `<li><b>${escapeHtml(m.title)}</b><p>${escapeHtml(m.content)}</p></li>`).join('')
+        : '<li><p>Nothing here yet.</p></li>';
     };
 
     renderList('profile-static-list', prof.staticFacts);
@@ -718,7 +577,7 @@ class TroveStudioApp {
     if (jsonPre) jsonPre.textContent = JSON.stringify(prof, null, 2);
   }
 
-  /* ======================== 5. INGEST & DREAM STUDIO ======================== */
+  /* Add notes */
 
   _bindDreamControls() {
     const titleEl = document.getElementById('dream-title-input');
@@ -732,8 +591,8 @@ class TroveStudioApp {
         if (titleEl) {
           titleEl.value =
             key === 'incident'
-              ? 'Postmortem: Auth Token Generation Counter Migration'
-              : 'Notes: Hybrid RRF Retrieval Evaluation';
+              ? 'Moving the auth token counter'
+              : 'Notes on retrieval tests';
         }
       });
     });
@@ -741,7 +600,7 @@ class TroveStudioApp {
     document.getElementById('dream-run-btn')?.addEventListener('click', () => {
       const content = textEl?.value.trim() || '';
       if (!content) {
-        showToast('Paste notes, markdown, or a conversation first');
+        showToast('Paste some notes first');
         return;
       }
       const res = this.client.ingestAndDream({
@@ -752,23 +611,14 @@ class TroveStudioApp {
       });
       const out = document.getElementById('dream-last-output');
       if (out) {
-        out.innerHTML = `
-          <div class="badge badge-ok" style="margin-bottom:10px;">Ingested 1 document · Extracted ${res.memories.length} memories · Linked ${res.edges.length} edges</div>
-          <ul class="profile-list">
-            ${res.memories
-              .map(
-                (m) => `
-              <li>
-                <strong>[${escapeHtml(m.memoryClass.toUpperCase())}]</strong> ${escapeHtml(m.title)}
-              </li>`
-              )
-              .join('')}
-          </ul>`;
+        out.innerHTML = `<div class="added"><p>Found ${plural(res.memories.length, 'memory', 'memories')} and ${plural(res.edges.length, 'link')}.</p><ul>${res.memories
+          .map((m) => `<li>${escapeHtml(kindName(m))}: ${escapeHtml(m.title)}</li>`)
+          .join('')}</ul></div>`;
       }
       if (textEl) textEl.value = '';
       if (titleEl) titleEl.value = '';
       this.renderAll();
-      showToast(`Dreamed ${res.memories.length} new memories into the graph`);
+      showToast(`Added ${plural(res.memories.length, 'memory', 'memories')}`);
     });
 
     // Export / Import / Reset
@@ -780,7 +630,7 @@ class TroveStudioApp {
       a.download = `trove-vault-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Exported vault JSON snapshot');
+      showToast('Exported');
     });
 
     const importFile = document.getElementById('vault-import-file');
@@ -792,9 +642,9 @@ class TroveStudioApp {
         const text = await file.text();
         this.client.importSnapshot(text);
         this.renderAll();
-        showToast(`Imported vault snapshot from ${file.name}`);
+        showToast(`Imported ${file.name}`);
       } catch (err) {
-        showToast(`Import failed: ${err.message}`);
+        showToast(`That file couldn’t be imported. ${err.message}`);
       }
       importFile.value = '';
     });
@@ -802,7 +652,7 @@ class TroveStudioApp {
     document.getElementById('vault-reset-btn')?.addEventListener('click', () => {
       this.client.reset();
       this.renderAll();
-      showToast('Reset vault to flagship seed dataset');
+      showToast('Back to the sample data');
     });
   }
 
@@ -810,34 +660,19 @@ class TroveStudioApp {
     const list = document.getElementById('dream-pending-list');
     if (!list) return;
     const pending = this.client.getSnapshot().pendingDerivations;
-    if (!pending.length) {
-      list.innerHTML = '<p style="font-size:13px;color:var(--ink-60);margin:0;">All inferred derivations reviewed. Ingest new notes to synthesize fresh cross-memory insights.</p>';
-      return;
-    }
-
-    list.innerHTML = pending
-      .map(
-        (d) => `
-      <div class="dream-proposal is-derives">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-          <span class="badge badge-dreaming">DERIVES · ${escapeHtml(d.memoryClass || 'decision')}</span>
-          <span class="mono" style="font-size:11px;color:var(--dreaming);">conf ${Math.round((d.confidence ?? 0.9) * 100)}%</span>
-        </div>
-        <div style="font-weight:600;font-size:14px;">${escapeHtml(d.title)}</div>
-        <div style="font-size:12.8px;color:var(--ink-68);line-height:1.5;">${escapeHtml(d.rationale)}</div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn btn-primary btn-sm" data-approve-drv="${escapeHtml(d.id)}">Approve Derivation</button>
-          <button type="button" class="btn btn-sm" data-decline-drv="${escapeHtml(d.id)}">Decline</button>
-        </div>
-      </div>`
-      )
-      .join('');
+    list.innerHTML = pending.length
+      ? pending
+          .map(
+            (d) => `<div class="offer"><b>${escapeHtml(d.title)}</b><p>${escapeHtml(d.rationale)}</p><div class="row"><button type="button" class="btn main" data-approve-drv="${escapeHtml(d.id)}">Keep it</button><button type="button" class="btn" data-decline-drv="${escapeHtml(d.id)}">Drop it</button></div></div>`
+          )
+          .join('')
+      : '<p class="none">Nothing is waiting. When Trove draws its own conclusion from your notes, it asks here first.</p>';
 
     list.querySelectorAll('[data-approve-drv]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.client.approveDerivation(btn.getAttribute('data-approve-drv'));
         this.renderAll();
-        showToast('Approved derivation and linked derives edges');
+        showToast('Kept');
       });
     });
 
@@ -845,17 +680,17 @@ class TroveStudioApp {
       btn.addEventListener('click', () => {
         this.client.declineDerivation(btn.getAttribute('data-decline-drv'));
         this.renderAll();
-        showToast('Declined derivation proposal');
+        showToast('Dropped');
       });
     });
   }
 
-  /* ======================== SUPERSEDE MODAL ======================== */
+  /* Replace */
 
   _bindSupersedeModal() {
-    const backdrop = document.getElementById('supersede-modal');
+    const dialog = document.getElementById('supersede-modal');
     document.getElementById('supersede-cancel-btn')?.addEventListener('click', () => {
-      backdrop?.classList.remove('is-open');
+      dialog?.close();
     });
     document.getElementById('supersede-confirm-btn')?.addEventListener('click', () => {
       if (!this.supersedeTargetId) return;
@@ -864,10 +699,10 @@ class TroveStudioApp {
       const reason = document.getElementById('supersede-reason-input')?.value || 'Updated in Studio';
       try {
         const res = this.client.supersedeMemory(this.supersedeTargetId, { title, content, reason });
-        backdrop?.classList.remove('is-open');
+        dialog?.close();
         this.renderAll();
         this.graphCanvas?.selectNode(res.current.id);
-        showToast(`Created v${res.current.version} and superseded previous memory`);
+        showToast(`Replaced. This is version ${res.current.version}.`);
       } catch (err) {
         showToast(err.message);
       }
@@ -885,9 +720,9 @@ class TroveStudioApp {
     const origEl = document.getElementById('supersede-original-preview');
     if (titleEl) titleEl.value = mem.title;
     if (contentEl) contentEl.value = mem.content;
-    if (reasonEl) reasonEl.value = 'Architectural revision';
-    if (origEl) origEl.textContent = `Superseding v${mem.version || 1}: "${mem.content}"`;
-    document.getElementById('supersede-modal')?.classList.add('is-open');
+    if (reasonEl) reasonEl.value = '';
+    if (origEl) origEl.textContent = mem.content;
+    document.getElementById('supersede-modal')?.showModal();
   }
 }
 

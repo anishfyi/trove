@@ -1,268 +1,31 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Benchmarks - Trove Retrieval Evaluation &amp; Cost Curve</title>
-  <meta name="description" content="Measured Trove retrieval evaluation comparing evals/BASELINE.md (S4) against upgraded Hybrid RRF: ask Recall@1 0.000 -> 0.938, Recall@5 0.812 -> 1.000, MRR 0.328 -> 0.969; query Recall@5 0.000 -> 1.000, MRR 0.068 -> 0.938.">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/css/supermemory-hq.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trove results: how often it finds the right thing</title>
+<meta name="description" content="Trove’s retrieval test: 16 questions with known answers, scored before and after ranking was rebuilt, with the command to run it yourself.">
+<link rel="canonical" href="https://trove.velofy.co/benchmarks/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Trove by Velofy"><meta property="og:title" content="Trove results: how often it finds the right thing"><meta property="og:description" content="Trove’s retrieval test: 16 questions with known answers, scored before and after ranking was rebuilt, with the command to run it yourself."><meta property="og:url" content="https://trove.velofy.co/benchmarks/"><meta property="og:image" content="https://trove.velofy.co/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1a0f16" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/js/theme.js"></script>
+<link rel="stylesheet" href="/assets/css/site.css">
+
 </head>
 <body>
-  <div class="hq-shell">
-    <aside class="rail" aria-label="Primary Navigation">
-      <div>
-        <a href="/" class="rail-brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M4 6h16M12 6v13M7 12h10"/></svg>
-          </span>
-          <span>Trove</span><span class="brand-sub">HQ</span>
-        </a>
-        <div class="rail-group-label">Overview</div>
-        <nav class="rail-nav">
-          <a class="rail-link" href="/"><span>Index</span><span class="rail-kbd">01</span></a>
-          <a class="rail-link" href="/app/"><span>Memory Studio</span><span class="rail-kbd">APP</span></a>
-          <a class="rail-link" href="/architecture/"><span>Architecture</span><span class="rail-kbd">02</span></a>
-          <a class="rail-link is-active" href="/benchmarks/" aria-current="page"><span>Benchmarks</span><span class="rail-kbd">03</span></a>
-          <a class="rail-link" href="/apps/"><span>Native Apps</span><span class="rail-kbd">04</span></a>
-          <a class="rail-link" href="/docs/"><span>Documentation</span><span class="rail-kbd">05</span></a>
-        </nav>
-      </div>
-      <div class="rail-footer">
-        <div class="rail-status"><span class="eyebrow-dot ok"></span><span>Reproducible Harness</span></div>
-        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false" style="width:100%;justify-content:space-between;">
-          <span>Surface</span><span class="mono" data-theme-label>Paper</span>
-        </button>
-      </div>
-    </aside>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="wrap top"><a class="brand" href="/" aria-label="Trove, home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1a0f16"/><g fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"><path d="m16 6 9.6 4.9L16 15.8l-9.6-4.9z"/></g><path d="m6.4 16 9.6 4.9 9.6-4.9" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/><path d="m6.4 21 9.6 4.9 9.6-4.9" fill="none" stroke="#ff9fd2" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg>Trove</a><nav aria-label="Main"><a href="/architecture/" class=wide>How it works</a><a href="/benchmarks/" class=wide aria-current=page>Results</a><a href="/apps/" class=wide>Apps</a><a href="/docs/">Docs</a><a href="/app/">Studio</a></nav><div class="top-end"><button class="theme" type="button" aria-label="Change the theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button></div></header>
+<main id="main">
+<section class="wrap open small"><h1>How often it finds the right thing</h1><p>Sixteen questions, each with a known right answer. The score is the share of questions that found it.</p></section><div class="wrap doc"><section id="ask"><h2>trove ask</h2><p>Asked across 46 notes, documents and code summaries. All 16 questions took 11 ms.</p><div class="tbl"><table><thead><tr><th>Kind of question</th><th class=num>First, before</th><th class=num>First, now</th><th class=num>Top five, before</th><th class=num>Top five, now</th></tr></thead><tbody><tr><td>Exact words</td><td class=num>0.000</td><td class=num>0.750</td><td class=num>1.000</td><td class=num>1.000</td></tr><tr><td>Other words for it</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>0.500</td><td class=num>1.000</td></tr><tr><td>Code names</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>1.000</td><td class=num>1.000</td></tr><tr><td>Why questions</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>0.750</td><td class=num>1.000</td></tr><tr><td>All 16</td><td class=num>0.000</td><td class=num>0.938</td><td class=num>0.812</td><td class=num>1.000</td></tr></tbody></table></div></section><section id="query"><h2>trove query</h2><p>Asked across 10 past decisions. All 16 questions took 243 ms.</p><div class="tbl"><table><thead><tr><th>Kind of question</th><th class=num>First, before</th><th class=num>First, now</th><th class=num>Top five, before</th><th class=num>Top five, now</th></tr></thead><tbody><tr><td>Exact words</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>0.000</td><td class=num>1.000</td></tr><tr><td>Other words for it</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>0.000</td><td class=num>1.000</td></tr><tr><td>Code names</td><td class=num>0.000</td><td class=num>0.500</td><td class=num>0.000</td><td class=num>1.000</td></tr><tr><td>Why questions</td><td class=num>0.000</td><td class=num>1.000</td><td class=num>0.000</td><td class=num>1.000</td></tr><tr><td>All 16</td><td class=num>0.000</td><td class=num>0.875</td><td class=num>0.000</td><td class=num>1.000</td></tr></tbody></table></div></section><section><h2>What “before” means</h2><p>The baseline from 23 October 2026, before ranking was rebuilt. We kept its table in the project, <a href="https://github.com/anishfyi/trove/blob/main/evals/BASELINE.md">evals/BASELINE.md</a>, bad numbers included.</p></section><section><h2>How far to trust it</h2><p>Sixteen questions is a small test, and we wrote them. It tells us when a change makes ranking worse. It doesn’t tell you how Trove will do on your project.</p></section><section id="run"><h2>Run it yourself</h2><div class="code"><pre tabindex="0"><code>git clone https://github.com/anishfyi/trove
+cd trove
+cargo test -p trove-retrieve --test eval -- --nocapture</code></pre></div></section></div>
+</main>
+<section class="wrap family" aria-labelledby="family"><h2 id="family">More free tools from Velofy</h2><ul><li><a href="https://recuva.velofy.co/"><b>Recuva</b>Gets deleted files back, without writing to the disk.</a></li><li><a href="https://troy.velofy.co/"><b>Troy</b>A browser your AI agent can join, already signed in.</a></li><li><a href="https://glep.velofy.co/"><b>glep</b>Searches code without reading files that can’t match.</a></li><li><a href="https://terbium.velofy.co/"><b>terbium</b>Turns business documents into clean rows.</a></li><li><a href="https://curlreap.velofy.co/"><b>curl_reap</b>Fetches pages in Python the way a browser does.</a></li><li><a href="https://velofy.co/querion/"><b>Querion</b>Answers questions about your data, and only reads it.</a></li></ul></section>
+<footer class="wrap foot"><p>Trove is free and open source, under the MIT licence. Made by <a href="https://velofy.co/">Velofy</a>, a lab in Delhi.</p><ul><li><a href="/docs/">Documentation</a></li><li><a href="https://velofy.co/trove/changelog/">Changelog</a></li><li><a href="https://github.com/anishfyi/trove">Source code</a></li><li><a href="https://github.com/anishfyi/trove/issues">Report a problem</a></li></ul></footer>
+<script type="module" src="/assets/js/site.js"></script>
 
-    <div id="mobile-backdrop" class="mobile-drawer-backdrop"></div>
-    <aside id="mobile-drawer" class="mobile-drawer">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <a href="/" class="rail-brand" style="padding:0;"><span class="brand-mark">T</span><span>Trove</span></a>
-          <button type="button" class="btn btn-sm" data-mobile-close>Close</button>
-        </div>
-        <nav class="rail-nav">
-          <a class="rail-link" href="/"><span>Index</span></a>
-          <a class="rail-link" href="/app/"><span>Memory Studio</span></a>
-          <a class="rail-link" href="/architecture/"><span>Architecture</span></a>
-          <a class="rail-link is-active" href="/benchmarks/"><span>Benchmarks</span></a>
-          <a class="rail-link" href="/apps/"><span>Native Apps</span></a>
-          <a class="rail-link" href="/docs/"><span>Documentation</span></a>
-        </nav>
-      </div>
-    </aside>
-
-    <div class="hq-main">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="mobile-menu-btn" data-mobile-open aria-expanded="false" aria-label="Open Menu">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
-          <span class="topbar-crumb"><strong>trove.velofy.co</strong> / benchmarks</span>
-        </div>
-        <div class="topbar-actions">
-          <button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-pressed="false"><span class="mono" data-theme-label>Paper</span></button>
-          <a href="/app/#recall" class="btn btn-sm btn-primary">Test Live Recall</a>
-        </div>
-      </header>
-
-      <main>
-        <section class="hero-section">
-          <div class="section-inner">
-            <div class="eyebrow"><span class="eyebrow-dot ok"></span> Measured Open-Source Harness · evals/BASELINE.md vs Upgraded Hybrid RRF</div>
-            <h1 class="display-h1" style="margin-top:14px;max-width:19ch;">Honest baselines. <em>Measured</em> hybrid gains.</h1>
-            <p class="lead" style="margin-top:18px;">
-              Every number below comes directly from Trove's reproducible retrieval harness (<code>cargo test -p trove-retrieve --test eval -- --nocapture</code>): both the candid S4 baseline from <code>evals/BASELINE.md</code> and the newly measured upgraded Hybrid RRF engine passing <code>EVAL_GATE: PASS</code>.
-            </p>
-          </div>
-        </section>
-
-        <!-- MEASURED BEFORE/AFTER KPI STRIP -->
-        <section class="kpi-strip" aria-label="Measured Retrieval Gains">
-          <div class="kpi-grid">
-            <div class="kpi-cell">
-              <div class="kpi-val">0.938 <span>R@1</span></div>
-              <div class="kpi-label"><code>ask</code> Recall@1 (16 queries)</div>
-              <div class="kpi-meta">S4 baseline: 0.000 (+0.938)</div>
-            </div>
-            <div class="kpi-cell">
-              <div class="kpi-val">1.000 <span>R@5</span></div>
-              <div class="kpi-label"><code>ask</code> Recall@5 &amp; 0.969 MRR</div>
-              <div class="kpi-meta">S4 baseline: 0.812 R@5 / 0.328 MRR</div>
-            </div>
-            <div class="kpi-cell">
-              <div class="kpi-val">1.000 <span>R@5</span></div>
-              <div class="kpi-label"><code>query</code> Recall@5 (16 queries)</div>
-              <div class="kpi-meta">S4 baseline: 0.000 (+1.000)</div>
-            </div>
-            <div class="kpi-cell">
-              <div class="kpi-val">0.938 <span>MRR</span></div>
-              <div class="kpi-label"><code>query</code> MRR &amp; 0.954 nDCG@5</div>
-              <div class="kpi-meta">S4 baseline: 0.068 MRR / 0.000 nDCG@5</div>
-            </div>
-          </div>
-        </section>
-
-        <!-- INTERACTIVE COST CURVE SECTION -->
-        <section class="section">
-          <div class="section-inner">
-            <div class="section-head section-head-row">
-              <div>
-                <div class="eyebrow"><span class="eyebrow-dot"></span> Interactive Comparison</div>
-                <h2 class="section-h2">Token Cost Curve &amp; Recall Table</h2>
-                <p class="lead" data-bench-subtitle style="margin-top:8px;"></p>
-              </div>
-              <div class="tab-pill-bar" role="tablist" aria-label="Benchmark scenario" data-bench-tabs>
-                <div class="tab-pill-indicator" aria-hidden="true"></div>
-                <button type="button" class="tab-pill-btn" role="tab" aria-selected="true" data-bench-key="session">Coding Session</button>
-                <button type="button" class="tab-pill-btn" role="tab" aria-selected="false" data-bench-key="hybrid">Hybrid RRF</button>
-                <button type="button" class="tab-pill-btn" role="tab" aria-selected="false" data-bench-key="longHorizon">Long Horizon</button>
-              </div>
-            </div>
-
-            <div class="bench-panel">
-              <div class="cost-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <div class="eyebrow">Cumulative Tokens Over Session</div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <span class="badge badge-ok">Saved <strong data-bench-saving>84.5%</strong></span>
-                    <span class="badge badge-blue" data-bench-latency>14 ms</span>
-                    <span class="badge" data-bench-recall>0.812 R@5</span>
-                  </div>
-                </div>
-                <svg class="cost-svg" viewBox="0 0 540 250" data-cost-curve-svg>
-                  <defs>
-                    <linearGradient id="deltaGradB" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="var(--cobalt)" stop-opacity="0.22"/>
-                      <stop offset="100%" stop-color="var(--cobalt)" stop-opacity="0.03"/>
-                    </linearGradient>
-                  </defs>
-                  <line x1="48" y1="22" x2="520" y2="22" stroke="var(--rule)" stroke-dasharray="3 4"/>
-                  <line x1="48" y1="119" x2="520" y2="119" stroke="var(--rule)" stroke-dasharray="3 4"/>
-                  <line x1="48" y1="216" x2="520" y2="216" stroke="var(--rule-2)"/>
-                  <text x="40" y="26" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55" data-curve-ymax>400k</text>
-                  <text x="40" y="123" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55" data-curve-ymid>200k</text>
-                  <text x="40" y="219" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="currentColor" opacity="0.55">0</text>
-                  <path data-curve-band d="" fill="url(#deltaGradB)"/>
-                  <path data-curve-naive d="" fill="none" stroke="var(--ink-45)" stroke-width="2" stroke-dasharray="5 4"/>
-                  <path data-curve-trove d="" fill="none" stroke="var(--cobalt)" stroke-width="2.6" stroke-linecap="round"/>
-                  <g data-curve-dots></g>
-                  <g data-curve-xaxis font-family="Geist Mono, monospace"></g>
-                </svg>
-              </div>
-              <div class="bench-table-card">
-                <div class="eyebrow">Active Scenario Metrics</div>
-                <table class="data-table">
-                  <thead>
-                    <tr><th>Class</th><th class="num">n</th><th class="num">R@1</th><th class="num">R@3</th><th class="num">R@5</th><th class="num">MRR</th><th class="num">nDCG@5</th></tr>
-                  </thead>
-                  <tbody data-bench-tbody></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- MEASURED UPGRADED HYBRID RRF TABLE (BEFORE VS AFTER) -->
-        <section class="section" style="background:var(--page);">
-          <div class="section-inner">
-            <div class="section-head">
-              <div class="eyebrow"><span class="eyebrow-dot ok"></span> Measured Upgraded Hybrid Retrieval · EVAL_GATE: PASS</div>
-              <h2 class="section-h2">Upgraded Hybrid RRF vs. S4 Baseline (16 fixture queries).</h2>
-              <p class="lead">
-                Measured on the exact same <code>evals/queries.json</code> corpus (46 <code>ask</code> docs and 10 <code>query</code> historical objects + indexed repo) after adding identifier/why-aware priors, English suffix stemming, software-engineering concept expansion, 256-dim char n-gram cosine similarity, pre-ranked symbol selection, and cross-level RRF fusion. Timing across 16 queries: <strong>11 ms</strong> (<code>ask</code>, down from 14 ms) and <strong>243 ms</strong> (<code>query</code>).
-              </p>
-            </div>
-
-            <div class="bench-table-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-                <div class="eyebrow">Upgraded Hybrid RRF (Measured) with Delta vs. evals/BASELINE.md</div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <span class="badge badge-ok">EVAL_GATE: PASS</span>
-                  <span class="badge badge-blue">ask: 11 ms</span>
-                  <span class="badge">query: 243 ms</span>
-                </div>
-              </div>
-              <div style="overflow-x:auto;">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>system / class</th>
-                      <th class="num">n</th>
-                      <th class="num">recall@1 (S4 -&gt; Now)</th>
-                      <th class="num">recall@3</th>
-                      <th class="num">recall@5 (S4 -&gt; Now)</th>
-                      <th class="num">MRR (S4 -&gt; Now)</th>
-                      <th class="num">nDCG@5 (S4 -&gt; Now)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td class="mono">ask/exact</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>0.750</strong></td><td class="num">1.000</td><td class="num">1.000 -&gt; <strong>1.000</strong></td><td class="num">0.458 -&gt; <strong>0.875</strong></td><td class="num">0.598 -&gt; <strong>0.908</strong></td></tr>
-                    <tr><td class="mono">ask/synonym</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">0.500 -&gt; <strong>1.000</strong></td><td class="num">0.208 -&gt; <strong>1.000</strong></td><td class="num">0.283 -&gt; <strong>1.000</strong></td></tr>
-                    <tr><td class="mono">ask/symbol</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">1.000 -&gt; <strong>1.000</strong></td><td class="num">0.417 -&gt; <strong>1.000</strong></td><td class="num">0.565 -&gt; <strong>1.000</strong></td></tr>
-                    <tr><td class="mono">ask/why</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">0.750 -&gt; <strong>1.000</strong></td><td class="num">0.227 -&gt; <strong>1.000</strong></td><td class="num">0.329 -&gt; <strong>1.000</strong></td></tr>
-                    <tr style="background:var(--tint);"><td class="mono"><strong>ask/ALL</strong></td><td class="num"><strong>16</strong></td><td class="num">0.000 -&gt; <strong>0.938</strong></td><td class="num"><strong>1.000</strong></td><td class="num">0.812 -&gt; <strong>1.000</strong></td><td class="num">0.328 -&gt; <strong>0.969</strong></td><td class="num">0.444 -&gt; <strong>0.977</strong></td></tr>
-                    <tr><td class="mono">query/exact</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">0.077 -&gt; <strong>1.000</strong></td><td class="num">0.000 -&gt; <strong>1.000</strong></td></tr>
-                    <tr><td class="mono">query/synonym</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">0.042 -&gt; <strong>1.000</strong></td><td class="num">0.000 -&gt; <strong>1.000</strong></td></tr>
-                    <tr><td class="mono">query/symbol</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>0.500</strong></td><td class="num">1.000</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">0.076 -&gt; <strong>0.750</strong></td><td class="num">0.000 -&gt; <strong>0.815</strong></td></tr>
-                    <tr><td class="mono">query/why</td><td class="num">4</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">1.000</td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">0.076 -&gt; <strong>1.000</strong></td><td class="num">0.000 -&gt; <strong>1.000</strong></td></tr>
-                    <tr style="background:var(--tint);"><td class="mono"><strong>query/ALL</strong></td><td class="num"><strong>16</strong></td><td class="num">0.000 -&gt; <strong>0.875</strong></td><td class="num"><strong>1.000</strong></td><td class="num">0.000 -&gt; <strong>1.000</strong></td><td class="num">0.068 -&gt; <strong>0.938</strong></td><td class="num">0.000 -&gt; <strong>0.954</strong></td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- VERBATIM S4 BASELINE TABLE FROM evals/BASELINE.md -->
-        <section class="section">
-          <div class="section-inner">
-            <div class="section-head">
-              <div class="eyebrow"><span class="eyebrow-dot"></span> Verbatim Open-Source S4 Baseline (evals/BASELINE.md, 2026-10-23)</div>
-              <h2 class="section-h2">Original un-tuned baseline before Hybrid RRF.</h2>
-              <p class="lead">
-                Preserved verbatim from <code>evals/BASELINE.md</code> for full transparency: 46 docs for <code>ask</code> (10 Project entries, 3 Doc, 1 Architecture, 2 Subsystem, 20 Module, 10 Symbol) and 10 Historical objects for <code>query</code>. Original timing across 16 queries: <strong>14 ms</strong> (<code>ask</code>) and <strong>84 ms</strong> (<code>query</code>).
-              </p>
-            </div>
-
-            <div class="bench-table-card">
-              <div style="overflow-x:auto;">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>system / class</th><th class="num">n</th><th class="num">recall@1</th><th class="num">recall@3</th><th class="num">recall@5</th><th class="num">MRR</th><th class="num">nDCG@5</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td class="mono">ask/exact</td><td class="num">4</td><td class="num">0.000</td><td class="num">1.000</td><td class="num"><strong>1.000</strong></td><td class="num">0.458</td><td class="num">0.598</td></tr>
-                    <tr><td class="mono">ask/synonym</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.500</td><td class="num"><strong>0.500</strong></td><td class="num">0.208</td><td class="num">0.283</td></tr>
-                    <tr><td class="mono">ask/symbol</td><td class="num">4</td><td class="num">0.000</td><td class="num">1.000</td><td class="num"><strong>1.000</strong></td><td class="num">0.417</td><td class="num">0.565</td></tr>
-                    <tr><td class="mono">ask/why</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.250</td><td class="num"><strong>0.750</strong></td><td class="num">0.227</td><td class="num">0.329</td></tr>
-                    <tr style="background:var(--tint);"><td class="mono"><strong>ask/ALL</strong></td><td class="num"><strong>16</strong></td><td class="num"><strong>0.000</strong></td><td class="num"><strong>0.688</strong></td><td class="num"><strong>0.812</strong></td><td class="num"><strong>0.328</strong></td><td class="num"><strong>0.444</strong></td></tr>
-                    <tr><td class="mono">query/exact</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.077</td><td class="num">0.000</td></tr>
-                    <tr><td class="mono">query/synonym</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.042</td><td class="num">0.000</td></tr>
-                    <tr><td class="mono">query/symbol</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.076</td><td class="num">0.000</td></tr>
-                    <tr><td class="mono">query/why</td><td class="num">4</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.000</td><td class="num">0.076</td><td class="num">0.000</td></tr>
-                    <tr style="background:var(--bg-1);"><td class="mono"><strong>query/ALL</strong></td><td class="num"><strong>16</strong></td><td class="num"><strong>0.000</strong></td><td class="num"><strong>0.000</strong></td><td class="num"><strong>0.000</strong></td><td class="num"><strong>0.068</strong></td><td class="num"><strong>0.000</strong></td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer class="hq-footer">
-        <div><strong>Trove</strong> by Velofy · MIT License</div>
-        <div class="footer-links">
-          <a href="/">Home</a><a href="/app/">Studio</a><a href="/architecture/">Architecture</a><a href="/apps/">Apps</a><a href="/docs/">Docs</a>
-        </div>
-      </footer>
-    </div>
-  </div>
-  <script type="module" src="/assets/js/landing.js"></script>
 </body>
 </html>

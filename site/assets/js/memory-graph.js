@@ -9,14 +9,19 @@ export const MEMORY_CLASSES = {
   fact: { label: 'Fact', light: '#175cd4', night: '#6fa8ff', tintLight: '#eef4ff', tintNight: '#112140' },
   preference: { label: 'Preference', light: '#734fde', night: '#a98dff', tintLight: '#f3efff', tintNight: '#1d1636' },
   episode: { label: 'Episode', light: '#0f766e', night: '#5eead4', tintLight: '#ecfdf5', tintNight: '#0d2926' },
-  decision: { label: 'Decision', light: '#1148f7', night: '#4d97ff', tintLight: '#ebf2ff', tintNight: '#0f1e3d' },
+  decision: { label: 'Decision', light: '#b8126f', night: '#ff9fd2', tintLight: '#fdf0f7', tintNight: '#371527' },
   convention: { label: 'Convention', light: '#187a44', night: '#46c47e', tintLight: '#ecfaf2', tintNight: '#0e291b' },
   gotcha: { label: 'Gotcha', light: '#b82929', night: '#ff6b6b', tintLight: '#fef2f2', tintNight: '#331416' },
   reference: { label: 'Reference', light: '#b4690e', night: '#f0b254', tintLight: '#fff8eb', tintNight: '#30220f' },
 };
 
+/** What a link says, in the words the Studio uses. */
+const EDGE_WORDS = {
+  updates: 'replaces', extends: 'adds to', derives: 'follows from', contradicts: 'disagrees with', references: 'mentions',
+};
+
 export const EDGE_TYPES = {
-  updates: { label: 'Updates', light: '#1148f7', night: '#6fa8ff', dashed: false, arrow: true },
+  updates: { label: 'Updates', light: '#b8126f', night: '#ff9fd2', dashed: false, arrow: true },
   extends: { label: 'Extends', light: '#187a44', night: '#46c47e', dashed: false, arrow: true },
   derives: { label: 'Derives', light: '#734fde', night: '#a98dff', dashed: true, arrow: true },
   contradicts: { label: 'Contradicts', light: '#b82929', night: '#ff6b6b', dashed: true, arrow: true },
@@ -651,8 +656,8 @@ export class MemoryGraphCanvas {
 
     // Background surface
     ctx.fillStyle = isNight
-      ? (this.mode === 'consumer' ? '#070a12' : '#050608')
-      : (this.mode === 'consumer' ? '#f8faff' : '#ffffff');
+      ? (this.mode === 'consumer' ? '#140c10' : '#140c10')
+      : (this.mode === 'consumer' ? '#fdfcfc' : '#fdfcfc');
     ctx.fillRect(0, 0, this.width, this.height);
 
     // Console mode: crisp theme-aware dot-grid surface
@@ -692,10 +697,10 @@ export class MemoryGraphCanvas {
         ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.font = '500 11px "Geist Mono", monospace';
+        ctx.font = '500 11px "Commit Mono", monospace';
         ctx.fillStyle = isNight ? 'rgba(255,255,255,0.34)' : 'rgba(9,17,32,0.34)';
         ctx.textAlign = 'center';
-        ctx.fillText(`ns/${cluster.id}`, cx, cy - maxR + 24);
+        ctx.fillText(cluster.id, cx, cy - maxR + 24);
       });
     }
 
@@ -736,7 +741,7 @@ export class MemoryGraphCanvas {
       const ty = t.y - (dy / dist) * endPad;
 
       ctx.save();
-      ctx.globalAlpha = dim ? 0.18 : isHighlighted ? 0.96 : 0.68;
+      ctx.globalAlpha = dim ? 0.36 : isHighlighted ? 0.96 : 0.68;
       ctx.strokeStyle = isNight ? spec.night : spec.light;
       ctx.lineWidth = isHighlighted ? 2.1 : e.type === 'references' ? 1.1 : 1.55;
       if (spec.dashed) ctx.setLineDash([5, 4]);
@@ -759,15 +764,15 @@ export class MemoryGraphCanvas {
         ctx.fill();
       }
 
-      // Edge label on hover/selection
-      if (isHighlighted) {
+      // Edge label on hover/selection, when there is room between the two nodes
+      if (isHighlighted && dist > 190) {
         const lx = 0.25 * sx + 0.5 * cpx + 0.25 * tx;
         const ly = 0.25 * sy + 0.5 * cpy + 0.25 * ty;
-        ctx.font = '600 9.5px "Geist Mono", monospace';
+        ctx.font = '600 9.5px "Commit Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isNight ? spec.night : spec.light;
-        ctx.fillText(e.type.toUpperCase(), lx, ly - 7);
+        ctx.fillText(EDGE_WORDS[e.type] || e.type, lx, ly - 7);
       }
       ctx.restore();
     }
@@ -779,7 +784,7 @@ export class MemoryGraphCanvas {
       const dim = activeId && !connectedIds.has(n.id);
 
       ctx.save();
-      let alpha = dim ? 0.28 : 1;
+      let alpha = dim ? 0.56 : 1;
       if (n.superseded) alpha *= 0.54;
       if (n.forgotten) alpha *= 0.35;
       ctx.globalAlpha = alpha;
@@ -791,7 +796,7 @@ export class MemoryGraphCanvas {
         const y = n.y - h / 2;
 
         // Stacked document card backplate
-        ctx.fillStyle = isNight ? '#111318' : '#f1f2f4';
+        ctx.fillStyle = isNight ? '#1f1519' : '#f4f1f2';
         ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.16)' : 'rgba(9,17,32,0.12)';
         ctx.lineWidth = 1;
         this._drawRoundedRect(ctx, x + 4, y - 4, w, h, 8);
@@ -799,9 +804,9 @@ export class MemoryGraphCanvas {
         ctx.stroke();
 
         // Foreground document rectangle
-        ctx.fillStyle = isNight ? '#0d1629' : '#ffffff';
+        ctx.fillStyle = isNight ? '#2a1c23' : '#ffffff';
         ctx.strokeStyle = isSelected || isHovered
-          ? (isNight ? '#8ab4ff' : '#1148f7')
+          ? (isNight ? '#ff9fd2' : '#b8126f')
           : (isNight ? 'rgba(255,255,255,0.28)' : 'rgba(9,17,32,0.22)');
         ctx.lineWidth = isSelected ? 2.4 : 1.4;
         this._drawRoundedRect(ctx, x, y, w, h, 8);
@@ -809,7 +814,7 @@ export class MemoryGraphCanvas {
         ctx.stroke();
 
         // Crisp mini document lines inside rectangle
-        ctx.strokeStyle = isNight ? 'rgba(138,180,255,0.55)' : 'rgba(23,92,212,0.45)';
+        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.45)' : 'rgba(30,12,22,0.35)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(x + 11, y + 14);
@@ -827,7 +832,7 @@ export class MemoryGraphCanvas {
         if (isSelected || isHovered) {
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.radius + 9, 0, Math.PI * 2);
-          ctx.fillStyle = isNight ? 'rgba(138,180,255,0.16)' : 'rgba(17,72,247,0.12)';
+          ctx.fillStyle = isNight ? 'rgba(255,159,210,0.16)' : 'rgba(184,18,111,0.10)';
           ctx.fill();
         }
 
@@ -841,18 +846,18 @@ export class MemoryGraphCanvas {
         ctx.setLineDash([]);
 
         // Center class monogram
-        ctx.font = '600 10px "Geist Mono", monospace';
+        ctx.font = '600 10px "Commit Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = stroke;
-        ctx.fillText(n.memoryClass.slice(0, 3).toUpperCase(), n.x, n.y);
+        ctx.fillText(n.memoryClass.slice(0, 1).toUpperCase() + n.memoryClass.slice(1, 3), n.x, n.y);
       }
 
       // Node label beneath shape
       const shortTitle = n.title.length > 26 ? `${n.title.slice(0, 25)}…` : n.title;
       ctx.font = isSelected
-        ? '600 11.5px "Geist", sans-serif'
-        : '500 10.5px "Geist", sans-serif';
+        ? '600 11.5px "Onest", sans-serif'
+        : '500 10.5px "Onest", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = isNight ? 'rgba(255,255,255,0.88)' : 'rgba(9,17,32,0.86)';

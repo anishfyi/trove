@@ -8,7 +8,7 @@ Trove is local-first memory and budgeted context retrieval for coding agents, bu
 - **Two engines, two layer schemes**:
   - The open-source Rust CLI (`trove`) indexes into `.trove/`: `L1` symbols (Rust, Python, TypeScript/JavaScript, Go, Bash), `L2` module summaries, `L3` subsystems, `L4` architecture, `L5` history imported from trove entries.
   - Trove.app (macOS) stores memory in SQLite: `L0` architecture, `L1` subsystems, `L2` modules, `L3` symbols, `L4` decisions.
-- **Progressive budgeted retrieval**: both start from architecture and drill down until the token budget is met, instead of dumping whole files.
+- **Budgeted retrieval**: Trove ranks symbols, file summaries, subsystem summaries and the architecture summary against the question, and adds pieces until the token budget is reached, instead of dumping whole files.
 - **Offline by default**: indexing and retrieval make no network calls. Only `trove ask` with `--provider anthropic|ollama|cmd` calls a model; the default `--provider none` stays offline.
 - **Secret Guard**: memory writes are scanned for credential patterns and redacted or refused before anything is stored. `trove ask` redacts excerpts before any provider send, and `trove ship` strips secrets from handoff docs.
 

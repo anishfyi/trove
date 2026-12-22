@@ -177,7 +177,7 @@ export const DEFAULT_SEED_DATA = {
       confidence: 0.98,
       createdAt: '2026-09-12T10:30:00Z',
       tags: ['sqlite', 'wal', 'fts5', 'concurrency'],
-      content: 'Switched local vault to SQLite WAL mode with FTS5 and mmap_size=268435456 so sub-15ms MCP reads run lock-free alongside background indexing.',
+      content: 'Switched local vault to SQLite WAL mode with FTS5 and mmap_size=268435456 so MCP reads run lock-free alongside background indexing.',
     },
     {
       id: 'mem-rrf-fusion',
@@ -241,7 +241,7 @@ export const DEFAULT_SEED_DATA = {
     },
     {
       id: 'mem-pref-editorial',
-      title: 'Paper-light + obsidian-night craft standard',
+      title: 'Keep the site plain and self-hosted',
       memoryClass: 'preference',
       namespace: 'platform',
       status: 'active',
@@ -249,11 +249,11 @@ export const DEFAULT_SEED_DATA = {
       confidence: 0.91,
       createdAt: '2026-11-10T19:00:00Z',
       tags: ['design', 'ui', 'editorial', 'zero-build'],
-      content: 'Keep Trove HQ static, zero-build, and embeddable inside trove-server with Newsreader editorial display type and tabular Geist Mono telemetry.',
+      content: 'The site is static files with no build step, so trove serve can carry it. Fonts come from our own address, never from a font company.',
     },
     {
       id: 'mem-derive-dream',
-      title: 'Derived: Hybrid recall cuts agent token spend 68%',
+      title: 'Recall can stay small without losing decisions',
       memoryClass: 'fact',
       namespace: 'research',
       status: 'active',
@@ -261,7 +261,7 @@ export const DEFAULT_SEED_DATA = {
       confidence: 0.92,
       createdAt: '2026-10-28T11:45:00Z',
       tags: ['derived', 'tokens', 'cost', 'dreaming'],
-      content: 'Combining progressive budget packing with hybrid RRF reduces median context payload from 42k tokens to 6.4k tokens while preserving decision recall.',
+      content: 'Budget packing keeps the context small, and hybrid ranking puts the right decision first, so the two work best together.',
     },
     {
       id: 'mem-episode-release',

@@ -161,19 +161,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/", get(assets::site_index))
         .route("/app", get(assets::app_index))
         .route("/app/", get(assets::app_index))
-        .route(
-            "/assets/css/supermemory-hq.css",
-            get(assets::supermemory_hq_css),
-        )
-        .route("/assets/js/fluid-canvas.js", get(assets::fluid_canvas_js))
-        .route("/assets/js/memory-graph.js", get(assets::memory_graph_js))
-        .route(
-            "/assets/js/trove-engine-client.js",
-            get(assets::trove_engine_client_js),
-        )
-        .route("/assets/js/landing.js", get(assets::landing_js))
-        .route("/assets/js/studio.js", get(assets::studio_js))
-        .route("/favicon.svg", get(assets::favicon_svg))
+        .route("/assets/{*path}", get(assets::site_asset))
+        .route("/fonts/{*path}", get(assets::site_asset))
+        .route("/favicon.svg", get(assets::site_asset))
         .route("/favicon.ico", get(assets::favicon_ico))
         // v1 Deep Memory Graph API
         .route(

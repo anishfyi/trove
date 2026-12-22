@@ -240,7 +240,7 @@ cargo test -p trove-retrieve --test eval -- --nocapture
 # Run Swift 6 TroveKit tests (works on Linux & macOS)
 cd apps/apple/Packages/TroveKit && swift test
 
-# Run HQ Studio, memory graph, and fluid canvas tests
+# Run the site, Studio and memory graph tests
 node --test site/tests/*.test.mjs
 
 # Run plugin skill rendering tests
