@@ -174,7 +174,28 @@ th:last-child,td:last-child{padding-right:0}
 .keep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
 .note{padding:var(--s5)}.note h3{font-weight:500;font-size:16px;color:var(--stage-muted)}
 .note pre{margin-top:var(--s4);overflow-x:auto;font-size:15px;line-height:1.75}.note .c{color:var(--stage-muted)}.note .k{color:var(--lit)}
-.shot{display:block;border-radius:var(--r3);overflow:clip;background:var(--stage);border:1px solid var(--line)}.shot img{display:block;width:100%;height:auto}
+.when .dial input{margin-top:var(--s4)}
+.when .dial label{text-wrap:balance}
+.span{position:relative;height:40px;font-size:14px;color:var(--stage-muted)}
+.span li{position:absolute;top:0;padding-top:var(--s2);border-top:4px solid var(--stage-line);text-align:left;white-space:nowrap}
+.span .on{border-color:var(--lit);color:var(--stage-ink)}
+.f0{left:6.67%;width:32.7%}.f1{left:40%;width:34.9%}.f2{left:75.6%;width:24.4%}
+.ans{max-width:760px;min-height:9.5em;margin:var(--s5) auto 0;padding-top:var(--s5);border-top:1px solid var(--stage-line);text-align:center}
+.ans h3{font-weight:600;font-size:clamp(22px,2.4vw,30px);letter-spacing:-.03em}.ans p{margin-top:var(--s2);color:var(--stage-muted)}
+.no{margin-bottom:var(--s6)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s6) var(--s7);max-width:1000px;margin-inline:auto}
+.res h3{font-weight:600;font-size:20px;letter-spacing:-.02em}.res>p{color:var(--muted)}.res ul{margin-top:var(--s4)}
+.res li{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.2em;align-items:center;gap:var(--s4);min-height:44px;border-top:1px solid var(--line);font-size:16px}
+.res b{font-weight:400;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tr{position:relative;display:block;height:14px;margin-inline:7px}.tr::before{content:"";position:absolute;inset:6px 0;border-radius:1px;background:var(--line)}
+.ln{position:absolute;top:6px;height:2px;background:var(--accent)}
+.ln.a0{left:0}.ln.a2{left:50%}.ln.a3{left:75%}.ln.a4{left:100%}.ln.b4{right:0}.ln.b3{right:25%}
+.was,.now{width:14px;height:14px;border-radius:50%}.tr :is(.was,.now){position:absolute;top:0;margin-left:-7px}
+.was{background:var(--paper);border:2px solid var(--faint)}.now{background:var(--accent)}
+.was.a0{left:0}.was.a2{left:50%}.was.a3{left:75%}.was.a4,.now.b4{left:100%}.now.b3{left:75%}
+.key{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1) var(--s5);margin-top:var(--s5);color:var(--muted);font-size:15px}.key span{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}
+.key+.under{margin-top:var(--s3)}
+.shot{display:block;border-radius:var(--r3);overflow:clip;background:var(--stage);border:1px solid var(--line)}.shot :is(img,picture){display:block;width:100%;height:auto}
 .main{display:inline-flex;align-items:center;min-height:52px;padding:0 var(--s5);border-radius:999px;background:var(--ink);color:var(--paper);font-weight:500;text-decoration:none}.main:hover{background:var(--accent);color:var(--paper)}
 .open.small h1{font-size:clamp(38px,5vw,66px);max-width:18ch}.open.small{padding-bottom:var(--s5)}
 .open .req{margin-top:var(--s4);font-size:15px}
@@ -183,5 +204,5 @@ th:last-child,td:last-child{padding-right:0}
 .doc h2~*{margin-top:var(--s4)}.doc p{color:var(--muted)}.doc p code,.doc td code{color:var(--ink)}
 .doc .code pre{line-height:1.8}
 .sum{overflow-wrap:anywhere}
-@media(max-width:860px){.keep{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.band{grid-template-columns:minmax(0,1fr);gap:0}.tell{grid-template-columns:minmax(0,1fr)}.note{padding:var(--s4)}.note pre{font-size:13px}.doc table{font-size:15px}.doc :is(td,th){padding-right:var(--s3)}}
+@media(max-width:860px){.pair{grid-template-columns:minmax(0,1fr)}.keep{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.res li{grid-template-columns:8em minmax(0,1fr) 5.8em;gap:var(--s3);font-size:15px}.ans{min-height:12.5em}.band{grid-template-columns:minmax(0,1fr);gap:0}.tell{grid-template-columns:minmax(0,1fr)}.note{padding:var(--s4)}.note pre{font-size:13px}.doc table{font-size:15px}.doc :is(td,th){padding-right:var(--s3)}}

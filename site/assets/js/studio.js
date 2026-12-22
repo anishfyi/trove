@@ -194,7 +194,7 @@ class TroveStudioApp {
     if (view === 'graph' && this.graphCanvas) {
       requestAnimationFrame(() => {
         this.graphCanvas.resize();
-        this.graphCanvas.fitToView();
+        this.graphCanvas.openView();
       });
     }
   }

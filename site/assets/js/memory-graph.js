@@ -20,6 +20,9 @@ const EDGE_WORDS = {
   updates: 'replaces', extends: 'adds to', derives: 'follows from', contradicts: 'disagrees with', references: 'mentions',
 };
 
+/** Height the buttons take at the top of the map. */
+const TOOLBAR = 64;
+
 export const EDGE_TYPES = {
   updates: { label: 'Updates', light: '#b8126f', night: '#ff9fd2', dashed: false, arrow: true },
   extends: { label: 'Extends', light: '#187a44', night: '#46c47e', dashed: false, arrow: true },
@@ -84,9 +87,9 @@ export function buildMemoryGraph(data = {}, options = {}) {
       superseded: false,
       forgotten: Boolean(doc.forgotten),
       createdAt: doc.createdAt || '',
-      radius: 30,
-      width: 68,
-      height: 44,
+      radius: 44,
+      width: 92,
+      height: 58,
       raw: doc,
     };
     if (node.forgotten && !showForgotten) continue;
@@ -122,7 +125,7 @@ export function buildMemoryGraph(data = {}, options = {}) {
       version: mem.version ?? 1,
       createdAt: mem.createdAt || '',
       tags: mem.tags || [],
-      radius: 25,
+      radius: 37,
       raw: mem,
     };
     nodes.push(node);
@@ -160,6 +163,18 @@ export function buildMemoryGraph(data = {}, options = {}) {
   };
 }
 
+/** A title on at most two lines of about `max` characters, broken between words. */
+function twoLines(title, max) {
+  const rows = [''];
+  for (const word of title.split(/\s+/)) {
+    const last = rows[rows.length - 1];
+    if (!last || (last + ' ' + word).length <= max) rows[rows.length - 1] = last ? `${last} ${word}` : word;
+    else if (rows.length < 2) rows.push(word);
+    else { rows[1] = `${last.replace(/[\s,.;:]+$/, '')}…`; break; }
+  }
+  return rows;
+}
+
 /**
  * Deterministic seeded force-directed + collision-relaxation layout.
  * Guarantees non-overlapping coordinates for all nodes.
@@ -167,21 +182,21 @@ export function buildMemoryGraph(data = {}, options = {}) {
 export function layoutMemoryGraph(graph, options = {}) {
   const width = options.width ?? 1000;
   const height = options.height ?? 680;
-  const padding = options.padding ?? 22;
+  const padding = options.padding ?? 34;
   const iterations = options.iterations ?? 140;
 
   const nodes = graph.nodes.map((n, index) => {
     const clusterIdx = Math.max(0, graph.clusters.findIndex((c) => c.id === n.namespace));
     const clusterCount = Math.max(1, graph.clusters.length);
     const clusterAngle = (clusterIdx / clusterCount) * Math.PI * 2 - Math.PI / 2;
-    const clusterR = clusterCount > 1 ? Math.min(width, height) * 0.24 : 0;
+    const clusterR = clusterCount > 1 ? Math.min(width, height) * 0.3 : 0;
     const cx = width * 0.5 + Math.cos(clusterAngle) * clusterR;
     const cy = height * 0.5 + Math.sin(clusterAngle) * clusterR;
 
     const h1 = hashString(`${n.id}:a:${index}`);
     const h2 = hashString(`${n.id}:b:${index}`);
     const angle = h1 * Math.PI * 2;
-    const spread = (n.kind === 'document' ? 48 : 95) + h2 * 110;
+    const spread = (n.kind === 'document' ? 60 : 120) + h2 * 130;
 
     return {
       ...n,
@@ -217,7 +232,7 @@ export function layoutMemoryGraph(graph, options = {}) {
         const uy = dy / dist;
 
         // Long-range electrostatic repulsion
-        const repulse = (4200 / (dist * dist + 140)) * (0.4 + 0.6 * cool);
+        const repulse = (7600 / (dist * dist + 140)) * (0.4 + 0.6 * cool);
         a.vx -= ux * repulse;
         a.vy -= uy * repulse;
         b.vx += ux * repulse;
@@ -242,7 +257,7 @@ export function layoutMemoryGraph(graph, options = {}) {
       const dx = t.x - s.x;
       const dy = t.y - s.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const ideal = e.type === 'updates' ? 118 : e.type === 'references' ? 138 : 155;
+      const ideal = e.type === 'updates' ? 150 : e.type === 'references' ? 172 : 190;
       const force = (dist - ideal) * 0.032 * cool;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
@@ -257,7 +272,7 @@ export function layoutMemoryGraph(graph, options = {}) {
     for (const n of nodes) {
       const cIdx = Math.max(0, graph.clusters.findIndex((c) => c.id === n.namespace));
       const cAngle = (cIdx / clusterCount) * Math.PI * 2 - Math.PI / 2;
-      const cR = clusterCount > 1 ? Math.min(width, height) * 0.22 : 0;
+      const cR = clusterCount > 1 ? Math.min(width, height) * 0.28 : 0;
       const gx = width * 0.5 + Math.cos(cAngle) * cR;
       const gy = height * 0.5 + Math.sin(cAngle) * cR;
       n.vx += (gx - n.x) * 0.008;
@@ -300,6 +315,11 @@ export function layoutMemoryGraph(graph, options = {}) {
     }
     if (!moved) break;
   }
+
+  // Maps come out round and screens are wide, so spread the map sideways to fill the view.
+  // Every distance grows or stays the same, so nothing can start to overlap.
+  const stretch = Math.max(1, Math.min(1.7, (width / height) * 0.98));
+  for (const n of nodes) n.x = width * 0.5 + (n.x - width * 0.5) * stretch;
 
   return {
     ...graph,
@@ -481,7 +501,7 @@ export class MemoryGraphCanvas {
       const my = e.clientY - rect.top;
       const before = this._screenToWorld(mx, my);
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      this.camera.zoom = Math.max(0.32, Math.min(2.6, this.camera.zoom * factor));
+      this.camera.zoom = Math.max(0.3, Math.min(2.6, this.camera.zoom * factor));
       const after = this._screenToWorld(mx, my);
       this.camera.x += after.x - before.x;
       this.camera.y += after.y - before.y;
@@ -546,7 +566,7 @@ export class MemoryGraphCanvas {
     if (!preserveSelection || !this.graph.nodeMap.has(this.selectedId)) {
       this.selectedId = this.graph.nodes[0]?.id || null;
     }
-    if (fit) this.fitToView();
+    if (fit) this.openView();
     else this.render();
     if (this.selectedId) {
       this.onSelect(this.graph.nodeMap.get(this.selectedId), getNodeLineage(this.graph, this.selectedId));
@@ -563,12 +583,33 @@ export class MemoryGraphCanvas {
   selectNode(nodeId) {
     this.selectedId = nodeId;
     const node = nodeId ? this.graph.nodeMap.get(nodeId) : null;
+    if (node) this._bringIntoView(node);
     this.onSelect(node || null, node ? getNodeLineage(this.graph, node.id) : null);
     this.render();
   }
 
   zoomBy(factor) {
-    this.camera.zoom = Math.max(0.32, Math.min(2.6, this.camera.zoom * factor));
+    this.camera.zoom = Math.max(0.3, Math.min(2.6, this.camera.zoom * factor));
+    this.render();
+  }
+
+  /** Moves the map only when the picked node is off the screen or under the buttons. */
+  _bringIntoView(node) {
+    const z = this.camera.zoom;
+    const sx = (node.x + this.camera.x) * z;
+    const sy = (node.y + this.camera.y) * z;
+    const pad = 50 * z;
+    if (sx > pad && sx < this.width - pad && sy > TOOLBAR + pad && sy < this.height - pad) return;
+    this.camera.x = this.width * 0.5 / z - node.x;
+    this.camera.y = (this.height + TOOLBAR) * 0.5 / z - node.y;
+  }
+
+  /** Small screens open close in on the picked node, so its words can be read. Larger ones show the whole map. */
+  openView() {
+    const node = this.graph.nodeMap.get(this.selectedId);
+    if (this.width >= 640 || !node) { this.fitToView(); return; }
+    const zoom = 0.95;
+    this.camera = { zoom, x: this.width * 0.5 / zoom - node.x, y: (this.height + TOOLBAR) * 0.5 / zoom - node.y };
     this.render();
   }
 
@@ -581,19 +622,19 @@ export class MemoryGraphCanvas {
     }
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const n of nodes) {
-      minX = Math.min(minX, n.x - 60);
-      maxX = Math.max(maxX, n.x + 60);
+      minX = Math.min(minX, n.x - 80);
+      maxX = Math.max(maxX, n.x + 80);
       minY = Math.min(minY, n.y - 50);
-      maxY = Math.max(maxY, n.y + 50);
+      maxY = Math.max(maxY, n.y + 78);
     }
     const spanX = Math.max(160, maxX - minX);
     const spanY = Math.max(160, maxY - minY);
-    const zoom = Math.min(1.25, Math.max(0.42, Math.min((this.width - 96) / spanX, (this.height - 120) / spanY)));
+    const zoom = Math.min(1.25, Math.max(0.3, Math.min((this.width - 48) / spanX, (this.height - TOOLBAR - 24) / spanY)));
     const cx = (minX + maxX) * 0.5;
     const cy = (minY + maxY) * 0.5;
     this.camera.zoom = zoom;
     this.camera.x = this.width * 0.5 / zoom - cx;
-    this.camera.y = this.height * 0.5 / zoom - cy;
+    this.camera.y = (this.height + TOOLBAR) * 0.5 / zoom - cy;
     this.render();
   }
 
@@ -741,7 +782,7 @@ export class MemoryGraphCanvas {
       const ty = t.y - (dy / dist) * endPad;
 
       ctx.save();
-      ctx.globalAlpha = dim ? 0.36 : isHighlighted ? 0.96 : 0.68;
+      ctx.globalAlpha = dim ? 0.42 : isHighlighted ? 1 : 0.72;
       ctx.strokeStyle = isNight ? spec.night : spec.light;
       ctx.lineWidth = isHighlighted ? 2.1 : e.type === 'references' ? 1.1 : 1.55;
       if (spec.dashed) ctx.setLineDash([5, 4]);
@@ -784,7 +825,7 @@ export class MemoryGraphCanvas {
       const dim = activeId && !connectedIds.has(n.id);
 
       ctx.save();
-      let alpha = dim ? 0.56 : 1;
+      let alpha = dim ? 0.74 : 1;
       if (n.superseded) alpha *= 0.54;
       if (n.forgotten) alpha *= 0.35;
       ctx.globalAlpha = alpha;
@@ -817,12 +858,12 @@ export class MemoryGraphCanvas {
         ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.45)' : 'rgba(30,12,22,0.35)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(x + 11, y + 14);
-        ctx.lineTo(x + w - 16, y + 14);
-        ctx.moveTo(x + 11, y + 22);
-        ctx.lineTo(x + w - 11, y + 22);
-        ctx.moveTo(x + 11, y + 30);
-        ctx.lineTo(x + w - 24, y + 30);
+        ctx.moveTo(x + 11, y + 18);
+        ctx.lineTo(x + w - 16, y + 18);
+        ctx.moveTo(x + 11, y + 28);
+        ctx.lineTo(x + w - 11, y + 28);
+        ctx.moveTo(x + 11, y + 38);
+        ctx.lineTo(x + w - 24, y + 38);
         ctx.stroke();
       } else {
         const cls = MEMORY_CLASSES[n.memoryClass] || MEMORY_CLASSES.fact;
@@ -839,32 +880,65 @@ export class MemoryGraphCanvas {
         this._drawHexagon(ctx, n.x, n.y, n.radius);
         ctx.fillStyle = fill;
         ctx.fill();
+        // A wash of the class colour, stronger on the one you picked
+        ctx.save();
+        ctx.globalAlpha = alpha * (isSelected ? 0.34 : 0.14);
+        ctx.fillStyle = stroke;
+        ctx.fill();
+        ctx.restore();
         ctx.lineWidth = isSelected ? 2.6 : 1.6;
         if (n.superseded) ctx.setLineDash([4, 3]);
         ctx.strokeStyle = stroke;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Center class monogram
-        ctx.font = '600 10px "Commit Mono", monospace';
+        // What kind of memory it is, in full
+        ctx.font = '500 11px "Onest", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = stroke;
-        ctx.fillText(n.memoryClass.slice(0, 1).toUpperCase() + n.memoryClass.slice(1, 3), n.x, n.y);
+        ctx.fillStyle = isNight ? stroke : cls.light;
+        ctx.fillText(cls.label, n.x, n.y);
       }
 
-      // Node label beneath shape
-      const shortTitle = n.title.length > 26 ? `${n.title.slice(0, 25)}…` : n.title;
-      ctx.font = isSelected
-        ? '600 11.5px "Onest", sans-serif'
-        : '500 10.5px "Onest", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = isNight ? 'rgba(255,255,255,0.88)' : 'rgba(9,17,32,0.86)';
-      ctx.fillText(shortTitle, n.x, n.y + n.radius + 8);
       ctx.restore();
     }
 
+    this._drawTitles(ctx, isNight, activeId, connectedIds);
+    ctx.restore();
+  }
+
+  /** Titles go on last, the picked one first: below the shape, or above or beside it when there is no room, and left out if nothing fits. */
+  _drawTitles(ctx, isNight, activeId, connectedIds) {
+    const rank = (n) => (n.id === this.selectedId ? 0 : n.id === this.hoveredId ? 1 : activeId && connectedIds.has(n.id) ? 2 : n.superseded ? 4 : 3);
+    const shape = (n) => ({ l: n.x - (n.width || n.radius * 2) / 2, r: n.x + (n.width || n.radius * 2) / 2, t: n.y - (n.height ? n.height / 2 : n.radius), b: n.y + (n.height ? n.height / 2 : n.radius), id: n.id });
+    const taken = this.graph.nodes.map(shape);
+    // Keep titles readable when the whole map is zoomed out: fewer of them, larger
+    const size = Math.max(12, Math.min(22, 10 / this.camera.zoom));
+    const line = size * 1.17;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const n of [...this.graph.nodes].sort((a, b) => rank(a) - rank(b))) {
+      const picked = n.id === this.selectedId;
+      ctx.font = `${picked ? 600 : 500} ${size}px "Onest", sans-serif`;
+      const rows = twoLines(n.title, 22);
+      const half = Math.max(...rows.map((t) => ctx.measureText(t).width)) / 2 + 4;
+      const at = (top, x = n.x) => ({ x, l: x - half, r: x + half, t: top - 2, b: top + rows.length * line });
+      const free = (box) => !taken.some((o) => o.id !== n.id && box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+      const mid = n.y - (rows.length * line) / 2;
+      const spots = [at(shape(n).b + 8), at(shape(n).t - 10 - rows.length * line), at(mid, shape(n).r + half + 4), at(mid, shape(n).l - half - 4)];
+      const box = spots.find(free) || (rank(n) < 2 ? spots[0] : null);
+      if (!box) continue;
+      const top = box.t + 2;
+      taken.push(box);
+      ctx.globalAlpha = n.superseded || n.forgotten ? 0.6 : activeId && !connectedIds.has(n.id) ? 0.78 : 1;
+      ctx.fillStyle = isNight ? '#f6eff2' : '#1c1016';
+      // A thin edge in the page colour keeps a line that runs behind the words from cutting through them
+      ctx.strokeStyle = isNight ? '#150c10' : '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      rows.forEach((t, i) => { ctx.strokeText(t, box.x, top + i * line); ctx.fillText(t, box.x, top + i * line); });
+    }
     ctx.restore();
   }
 

@@ -24,3 +24,18 @@ function tell(i) { const x = data[q].items[i]; el('src').textContent = x.where; 
 budget.addEventListener('input', draw);
 document.querySelector('.pick').addEventListener('pick', e => { q = e.target.dataset.q; lay(); draw(); tell(data[q].runs[0][2][0]) });
 lay(); draw(); tell(data[q].runs[0][2][0]);
+
+// The same question, asked of `trove serve` for each week of a year. Recorded answers.
+const past = JSON.parse(el('weeks').textContent), day = el('day'), spans = document.querySelectorAll('.span li');
+function ask() {
+  const [d, i] = past.weeks[+day.value], f = past.facts[i];
+  el('d').textContent = d;
+  el('at').textContent = f ? f.t : 'Nothing decided yet';
+  el('aw').textContent = f ? `Why: ${f.w}` : '';
+  el('ac').textContent = f ? f.c : 'Trove returns nothing for this day, because no decision had been made.';
+  el('as').textContent = f ? f.s : '';
+  spans.forEach((s, n) => s.classList.toggle('on', n === i));
+  day.setAttribute('aria-valuetext', `${d}: ${el('at').textContent}`);
+}
+day.addEventListener('input', ask);
+ask();
