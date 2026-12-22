@@ -697,8 +697,8 @@ export class MemoryGraphCanvas {
 
     // Background surface
     ctx.fillStyle = isNight
-      ? (this.mode === 'consumer' ? '#140c10' : '#140c10')
-      : (this.mode === 'consumer' ? '#fdfcfc' : '#fdfcfc');
+      ? (this.mode === 'consumer' ? '#04170d' : '#04170d')
+      : (this.mode === 'consumer' ? '#fef6f9' : '#fef6f9');
     ctx.fillRect(0, 0, this.width, this.height);
 
     // Console mode: crisp theme-aware dot-grid surface
@@ -706,7 +706,7 @@ export class MemoryGraphCanvas {
       const spacing = Math.max(18, 28 * this.camera.zoom);
       const ox = ((this.camera.x * this.camera.zoom) % spacing + spacing) % spacing;
       const oy = ((this.camera.y * this.camera.zoom) % spacing + spacing) % spacing;
-      ctx.fillStyle = isNight ? 'rgba(255,255,255,0.11)' : 'rgba(9,17,32,0.10)';
+      ctx.fillStyle = isNight ? 'rgba(255,255,255,0.11)' : 'rgba(16,52,34,0.10)';
       for (let x = ox; x < this.width; x += spacing) {
         for (let y = oy; y < this.height; y += spacing) {
           ctx.fillRect(x, y, 1.35, 1.35);
@@ -739,7 +739,7 @@ export class MemoryGraphCanvas {
         ctx.fill();
 
         ctx.font = '500 11px "Commit Mono", monospace';
-        ctx.fillStyle = isNight ? 'rgba(255,255,255,0.34)' : 'rgba(9,17,32,0.34)';
+        ctx.fillStyle = isNight ? 'rgba(255,255,255,0.34)' : 'rgba(16,52,34,0.34)';
         ctx.textAlign = 'center';
         ctx.fillText(cluster.id, cx, cy - maxR + 24);
       });
@@ -837,25 +837,25 @@ export class MemoryGraphCanvas {
         const y = n.y - h / 2;
 
         // Stacked document card backplate
-        ctx.fillStyle = isNight ? '#1f1519' : '#f4f1f2';
-        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.16)' : 'rgba(9,17,32,0.12)';
+        ctx.fillStyle = isNight ? '#092417' : '#fce1ec';
+        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.16)' : 'rgba(16,52,34,0.12)';
         ctx.lineWidth = 1;
         this._drawRoundedRect(ctx, x + 4, y - 4, w, h, 8);
         ctx.fill();
         ctx.stroke();
 
         // Foreground document rectangle
-        ctx.fillStyle = isNight ? '#2a1c23' : '#ffffff';
+        ctx.fillStyle = isNight ? '#113323' : '#ffffff';
         ctx.strokeStyle = isSelected || isHovered
           ? (isNight ? '#ff9fd2' : '#b8126f')
-          : (isNight ? 'rgba(255,255,255,0.28)' : 'rgba(9,17,32,0.22)');
+          : (isNight ? 'rgba(255,255,255,0.28)' : 'rgba(16,52,34,0.22)');
         ctx.lineWidth = isSelected ? 2.4 : 1.4;
         this._drawRoundedRect(ctx, x, y, w, h, 8);
         ctx.fill();
         ctx.stroke();
 
         // Crisp mini document lines inside rectangle
-        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.45)' : 'rgba(30,12,22,0.35)';
+        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.45)' : 'rgba(16,52,34,0.35)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(x + 11, y + 18);
@@ -893,7 +893,7 @@ export class MemoryGraphCanvas {
         ctx.setLineDash([]);
 
         // What kind of memory it is, in full
-        ctx.font = '500 11px "Onest", sans-serif';
+        ctx.font = '600 13px "Ysabeau", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isNight ? stroke : cls.light;
@@ -920,7 +920,7 @@ export class MemoryGraphCanvas {
     ctx.textBaseline = 'top';
     for (const n of [...this.graph.nodes].sort((a, b) => rank(a) - rank(b))) {
       const picked = n.id === this.selectedId;
-      ctx.font = `${picked ? 600 : 500} ${size}px "Onest", sans-serif`;
+      ctx.font = `${picked ? 680 : 600} ${size + 1.5}px "Ysabeau", sans-serif`;
       const rows = twoLines(n.title, 22);
       const half = Math.max(...rows.map((t) => ctx.measureText(t).width)) / 2 + 4;
       const at = (top, x = n.x) => ({ x, l: x - half, r: x + half, t: top - 2, b: top + rows.length * line });
@@ -932,9 +932,9 @@ export class MemoryGraphCanvas {
       const top = box.t + 2;
       taken.push(box);
       ctx.globalAlpha = n.superseded || n.forgotten ? 0.6 : activeId && !connectedIds.has(n.id) ? 0.78 : 1;
-      ctx.fillStyle = isNight ? '#f6eff2' : '#1c1016';
+      ctx.fillStyle = isNight ? '#f7e6ec' : '#062919';
       // A thin edge in the page colour keeps a line that runs behind the words from cutting through them
-      ctx.strokeStyle = isNight ? '#150c10' : '#ffffff';
+      ctx.strokeStyle = isNight ? '#04170d' : '#ffffff';
       ctx.lineWidth = 4;
       ctx.lineJoin = 'round';
       rows.forEach((t, i) => { ctx.strokeText(t, box.x, top + i * line); ctx.fillText(t, box.x, top + i * line); });

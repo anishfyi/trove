@@ -105,7 +105,9 @@ const PAGES = ['index.html', 'app/index.html', 'architecture/index.html', 'bench
 test('Every page loads only our own files, and they exist', () => {
   for (const page of PAGES) {
     const html = fs.readFileSync(path.join(SITE_ROOT, page), 'utf8');
-    assert.ok(html.includes('/assets/css/site.css'), `${page} must use the shared stylesheet`);
+    // The Studio has its own self-contained stylesheet; every other page shares one.
+    const sheet = page === 'app/index.html' ? 'studio.css' : 'site.css';
+    assert.ok(html.includes(`/assets/css/${sheet}`), `${page} must use ${sheet}`);
     const loaded = [...html.matchAll(/<(?:script|img|link)\b[^>]*?\b(?:src|href)="([^"]+)"[^>]*>/g)]
       .filter((m) => !m[0].includes('rel="canonical"'))
       .map((m) => m[1]);
@@ -118,6 +120,21 @@ test('Every page loads only our own files, and they exist', () => {
     const text = fs.readFileSync(path.join(SITE_ROOT, 'assets/css', css), 'utf8');
     assert.ok(!/url\(['"]?https?:/.test(text), `${css} must not load anything from another address`);
     assert.ok(text.includes('prefers-reduced-motion'), `${css} must respect reduced motion`);
+  }
+});
+
+test('trove serve carries everything the home page and the Studio load', () => {
+  const rust = fs.readFileSync(path.join(SITE_ROOT, '../crates/trove-server/src/assets.rs'), 'utf8');
+  const carried = new Set([...rust.matchAll(/include_bytes!\("\.\.\/\.\.\/\.\.\/site\/([^"]+)"\)/g)].map((m) => `/${m[1]}`));
+  const read = (url) => fs.readFileSync(path.join(SITE_ROOT, url), 'utf8');
+  for (const page of ['/index.html', '/app/index.html']) {
+    const queue = [...read(page).matchAll(/<(?:script|img|source|link)\b[^>]*?\b(?:src|srcset|href)="(\/[^"]+)"[^>]*>/g)]
+      .map((m) => m[1]).filter((url) => !url.endsWith('apple-touch-icon.png'));
+    for (const url of queue) {
+      assert.ok(carried.has(url), `${page} loads ${url}, which trove serve does not carry`);
+      if (url.endsWith('.js')) for (const [, from] of read(url).matchAll(/^import[^;]*?from '\.\/([^']+)'/gm)) queue.push(`/assets/js/${from}`);
+      if (url.endsWith('.css')) for (const [, font] of read(url).matchAll(/url\('(\/[^']+)'\)/g)) queue.push(font);
+    }
   }
 });
 
