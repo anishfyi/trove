@@ -248,7 +248,8 @@ class TroveStudioApp {
       address = url.origin;
     } catch { this.connectSays('That doesn’t look like an address. Try 127.0.0.1:7370.'); return; }
     try {
-      const source = await new LiveTrove(address, { token: $('connect-token').value.trim() }).connect(6000);
+      // The browser may ask first whether this page can reach the computer, so leave time to read that
+      const source = await new LiveTrove(address, { token: $('connect-token').value.trim() }).connect(90000);
       $('connect-token').value = '';
       $('connect-modal').close();
       this.use(source);
