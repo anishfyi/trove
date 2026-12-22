@@ -39,6 +39,10 @@ const EMBEDDED: &[(&str, &[u8])] = &[
         include_bytes!("../../../site/assets/js/trove.js"),
     ),
     (
+        "assets/js/trunk.js",
+        include_bytes!("../../../site/assets/js/trunk.js"),
+    ),
+    (
         "assets/js/studio.js",
         include_bytes!("../../../site/assets/js/studio.js"),
     ),
@@ -55,8 +59,12 @@ const EMBEDDED: &[(&str, &[u8])] = &[
         include_bytes!("../../../site/assets/img/studio.webp"),
     ),
     (
-        "fonts/onest.woff2",
-        include_bytes!("../../../site/fonts/onest.woff2"),
+        "assets/img/studio-phone.webp",
+        include_bytes!("../../../site/assets/img/studio-phone.webp"),
+    ),
+    (
+        "fonts/ysabeau.woff2",
+        include_bytes!("../../../site/fonts/ysabeau.woff2"),
     ),
     (
         "fonts/commit-mono.woff2",

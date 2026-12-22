@@ -149,7 +149,7 @@ async fn test_embedded_pages_load_only_embedded_files() {
 
     let font = app
         .clone()
-        .oneshot(get_req("/fonts/onest.woff2"))
+        .oneshot(get_req("/fonts/ysabeau.woff2"))
         .await
         .unwrap();
     assert_eq!(font.headers()[header::CONTENT_TYPE], "font/woff2");
