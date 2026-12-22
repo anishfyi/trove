@@ -463,6 +463,7 @@ Every outbound LLM prompt (`trove ask --provider anthropic|ollama|cmd`) and ever
   - Strict `Host` header allowlist rejecting non-loopback hosts by default.
   - Explicit `Origin` validation on cross-origin requests.
   - Strict `Content-Security-Policy` (CSP), `X-Content-Type-Options: nosniff`, and JSON `Content-Type` enforcement on state-mutating endpoints.
+- **Secret Guard on Writes**: Every route and MCP tool that stores text (memories, documents, dream text, sync deltas, library entries, imports) is checked with the `trove-redact` detectors first. A write with a `Category::Secret` match is refused whole with `400 possible_secret`; the message names the field and line and never the value. Searches are not checked.
 - **Mandatory Bearer Token for `--allow-lan`**: Exposing the server on a LAN or Tailscale interface (`--allow-lan`) requires an explicit Bearer token (`Authorization: Bearer <token>`), refusing unauthenticated network exposure.
 - **Chrome Private Network Access (PNA)**: Handles `Access-Control-Request-Private-Network` preflights with `Access-Control-Allow-Private-Network: true` for allowlisted Studio origins so `https://trove.velofy.co/app/` can connect seamlessly to a user's local `127.0.0.1:7370` vault when running.
 
