@@ -433,9 +433,8 @@ export class TroveHQClient {
   }
 
   getNamespaces() {
-    const set = new Set(['core']);
-    for (const d of this.state.documents) if (d.namespace) set.add(d.namespace);
-    for (const m of this.state.memories) if (m.namespace) set.add(m.namespace);
+    const set = new Set();
+    for (const item of [...this.state.documents, ...this.state.memories]) set.add(item.namespace || 'core');
     return Array.from(set).sort();
   }
 
