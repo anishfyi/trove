@@ -192,3 +192,13 @@ test('Published files and addresses are all still here', () => {
     assert.ok(fs.existsSync(path.join(SITE_ROOT, rel)), `missing required site artifact: ${rel}`);
   }
 });
+
+test('The project area list holds only areas that have something in them', () => {
+  const client = new TroveHQClient({ storage: null });
+  const used = (snap) => new Set([...snap.documents, ...snap.memories].map((x) => x.namespace || 'core'));
+  assert.deepEqual(new Set(client.getNamespaces()), used(client.getSnapshot()));
+  assert.ok(!client.getNamespaces().includes('core'), 'the sample data has nothing in core');
+
+  client.ingestAndDream({ title: 'Note', content: 'Decision: we keep backups for thirty days.', namespace: 'ops' });
+  assert.ok(client.getNamespaces().includes('ops'), 'an area appears with its first note');
+});

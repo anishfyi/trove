@@ -624,7 +624,7 @@ export class MemoryGraphCanvas {
     for (const n of nodes) {
       minX = Math.min(minX, n.x - 80);
       maxX = Math.max(maxX, n.x + 80);
-      minY = Math.min(minY, n.y - 50);
+      minY = Math.min(minY, n.y - 72); // a label can sit above its node
       maxY = Math.max(maxY, n.y + 78);
     }
     const spanX = Math.max(160, maxX - minX);

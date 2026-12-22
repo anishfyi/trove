@@ -73,6 +73,12 @@ function initTheme() {
   apply();
 }
 
+/** An on or off choice, shown and announced. */
+function setPressed(btn, on) {
+  btn.classList.toggle('is-on', on);
+  btn.setAttribute('aria-pressed', String(on));
+}
+
 function formatDate(iso) {
   if (!iso) return '';
   return String(iso).slice(0, 10);
@@ -205,12 +211,18 @@ class TroveStudioApp {
       .concat(namespaces.map((ns) => `<option value="${escapeHtml(ns)}">${escapeHtml(ns)}</option>`))
       .join('');
 
-    for (const id of ['graph-ns-select', 'mem-ns-select', 'recall-ns-select', 'profile-ns-select']) {
+    // An import or a reset can remove the chosen area: move the list and the filter behind it together.
+    for (const [id, state, key] of [
+      ['graph-ns-select', this.graphFilters, 'namespace'],
+      ['mem-ns-select', this.memView, 'namespace'],
+      ['recall-ns-select', this.recallState, 'namespace'],
+      ['profile-ns-select', this, 'profileNamespace'],
+    ]) {
+      if (!namespaces.includes(state[key])) state[key] = 'all';
       const el = document.getElementById(id);
       if (el) {
-        const prev = el.value || 'all';
         el.innerHTML = opts;
-        el.value = namespaces.includes(prev) ? prev : 'all';
+        el.value = state[key];
       }
     }
   }
@@ -255,21 +267,33 @@ class TroveStudioApp {
         const idx = this.graphFilters.edgeTypes.indexOf(edgeType);
         if (idx >= 0) this.graphFilters.edgeTypes.splice(idx, 1);
         else this.graphFilters.edgeTypes.push(edgeType);
-        btn.classList.toggle('is-on', idx < 0);
+        setPressed(btn, idx < 0);
         this.renderGraph(false);
       });
     });
 
     document.getElementById('toggle-superseded')?.addEventListener('click', (e) => {
       this.graphFilters.showSuperseded = !this.graphFilters.showSuperseded;
-      e.currentTarget.classList.toggle('is-on', this.graphFilters.showSuperseded);
+      setPressed(e.currentTarget, this.graphFilters.showSuperseded);
       this.renderGraph(false);
     });
 
     document.getElementById('toggle-forgotten')?.addEventListener('click', (e) => {
       this.graphFilters.showForgotten = !this.graphFilters.showForgotten;
-      e.currentTarget.classList.toggle('is-on', this.graphFilters.showForgotten);
+      setPressed(e.currentTarget, this.graphFilters.showForgotten);
       this.renderGraph(false);
+    });
+
+    // The Show menu closes the way a list does: a press elsewhere, or Escape.
+    const menu = document.querySelector('.menu');
+    menu?.querySelectorAll('button').forEach((btn) => setPressed(btn, btn.classList.contains('is-on')));
+    document.addEventListener('pointerdown', (e) => {
+      if (menu?.open && !menu.contains(e.target)) menu.open = false;
+    });
+    menu?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary').focus();
     });
 
     document.getElementById('graph-ns-select')?.addEventListener('change', (e) => {
@@ -286,6 +310,7 @@ class TroveStudioApp {
     if (!this.graphCanvas) return;
     const raw = buildMemoryGraph(this.client.getSnapshot(), this.graphFilters);
     this.graphCanvas.setGraph(raw, { preserveSelection: true, fit });
+    document.getElementById('graph-empty')?.toggleAttribute('hidden', raw.nodes.length > 0);
   }
 
   renderInspector(node, lineage) {
