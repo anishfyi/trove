@@ -16,39 +16,118 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="bar"><a class="brand" href="/" aria-label="Trove, home"><svg viewBox="4 4 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="m16 6 9.6 4.9L16 15.8l-9.6-4.9z"/></g><path d="m6.4 16 9.6 4.9 9.6-4.9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/><path d="m6.4 21 9.6 4.9 9.6-4.9" fill="none" stroke="var(--mark,currentColor)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Trove</span></a>
 <nav class="views" aria-label="Studio"><button type="button" data-studio-view="graph" aria-current="page">Map</button><button type="button" data-studio-view="memories">Memories</button><button type="button" data-studio-view="recall">Recall</button><button type="button" data-studio-view="profile">Profile</button><button type="button" data-studio-view="dream">Add notes<span id="count-dream" class="n"></span></button></nav>
-<div class="bar-end"><button type="button" id="studio-conn-badge" class="conn" title="Look for Trove on this computer">Sample data, in this browser</button><button class="theme" type="button" aria-label="Change the theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button></div></header>
-<main id="main">
+<div class="bar-end"><details class="menu source" id="source-menu"><summary><span id="source-name">Sample data</span></summary><div>
+<p id="source-text"></p>
+<button type="button" id="source-connect" data-when="sample">Open the Trove on this computer</button>
+<button type="button" id="source-refresh" data-when="live" hidden>Refresh</button>
+<button type="button" id="vault-export-btn">Save a copy</button>
+<button type="button" id="vault-import-btn" data-when="sample">Open a saved copy</button>
+<button type="button" id="vault-reset-btn" hidden>Go back to the sample</button>
+<button type="button" id="source-leave" data-when="live" hidden>Close it and show the sample</button>
+</div></details><button class="theme" type="button" aria-label="Change the theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button></div>
+</header>
+<main id="main" tabindex="-1">
 <h1 class="vh">Trove Studio</h1>
 
-<section id="view-graph" class="view is-active" aria-label="Map"><div class="graph"><div class="canvas"><canvas id="studio-graph-canvas" aria-label="Map of memories and how they connect"></canvas>
-<div class="tools"><select id="graph-ns-select" aria-label="Project area"></select><div class="set" role="group" aria-label="Layout"><button type="button" class="is-on" data-graph-mode="console">Grid</button><button type="button" data-graph-mode="consumer">Groups</button></div>
-<details class="menu"><summary>Show</summary><div><p>Links</p><button type="button" class="is-on" data-edge-filter="updates"><i style="background:var(--k-updates)"></i>Replaces</button><button type="button" class="is-on" data-edge-filter="extends"><i style="background:var(--k-extends)"></i>Adds to</button><button type="button" class="is-on" data-edge-filter="derives"><i style="background:var(--k-derives)"></i>Follows from</button><button type="button" class="is-on" data-edge-filter="contradicts"><i style="background:var(--k-contradicts)"></i>Disagrees with</button><button type="button" class="is-on" data-edge-filter="references"><i style="background:var(--faint)"></i>Mentions</button><p>Memories</p><button type="button" class="is-on" id="toggle-superseded">Replaced ones</button><button type="button" id="toggle-forgotten">Forgotten ones</button></div></details></div>
-<p class="none" id="graph-empty" hidden>Nothing to show here yet. Choose another area, or add notes.</p>
-<div class="zoom"><button type="button" id="graph-zoom-out" aria-label="Zoom out">−</button><button type="button" id="graph-zoom-in" aria-label="Zoom in">+</button><button type="button" id="graph-fit-btn">Fit</button></div>
-<p class="hint">Hexagons are memories, rectangles are documents. Drag to move, scroll to zoom.</p></div>
-<aside class="side" aria-label="Selected item"><div id="graph-inspector-body"></div></aside></div></section>
+<section id="view-graph" class="view is-active" aria-label="Map"><div class="graph">
+<div class="canvas">
+<div class="tools">
+<label class="find"><span class="vh">Find on the map</span><input id="graph-find" type="search" placeholder="Find on the map" autocomplete="off"><output id="graph-found" for="graph-find" hidden></output></label>
+<select id="graph-ns-select" aria-label="Project area"></select>
+<details class="menu"><summary>Show</summary><div>
+<p>Links</p>
+<button type="button" class="is-on" data-edge-filter="updates"><i style="background:var(--k-updates)"></i>Replaces</button>
+<button type="button" class="is-on" data-edge-filter="extends"><i style="background:var(--k-extends)"></i>Adds to</button>
+<button type="button" class="is-on" data-edge-filter="derives"><i style="background:var(--k-derives)"></i>Follows from</button>
+<button type="button" class="is-on" data-edge-filter="contradicts"><i style="background:var(--k-contradicts)"></i>Disagrees with</button>
+<button type="button" class="is-on" data-edge-filter="references"><i style="background:var(--faint)"></i>Mentions</button>
+<p>Memories</p>
+<button type="button" class="is-on" id="toggle-superseded">Replaced ones</button>
+<button type="button" id="toggle-forgotten">Forgotten ones</button>
+</div></details>
+</div>
+<canvas id="studio-graph-canvas" aria-label="Map of memories and how they’re linked. Arrow keys move between them, Enter reads one, plus and minus zoom, and F shows the whole map."></canvas>
+<p class="none" id="graph-empty" hidden>Nothing to show here yet</p>
+<p class="vh" id="graph-said" aria-live="polite"></p>
+<div class="zoom"><button type="button" id="graph-zoom-out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button><button type="button" id="graph-zoom-in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button><button type="button" id="graph-fit-btn">Fit</button></div>
+</div>
+<aside class="side" aria-label="Selected item"><div id="graph-inspector-body" class="item"></div></aside>
+</div></section>
 
-<section id="view-memories" class="view" aria-label="Memories"><div class="pad"><div class="title"><h2>Memories</h2><p><span id="count-memories"></span> in use, <span id="count-graph"></span> items in all</p></div>
-<div class="filters"><input id="mem-search-input" type="search" placeholder="Filter memories" aria-label="Filter memories"><select id="mem-ns-select" aria-label="Project area"></select><select id="mem-class-select" aria-label="Kind"><option value="all">Every kind</option><option value="fact">Facts</option><option value="decision">Decisions</option><option value="preference">Preferences</option><option value="convention">Conventions</option><option value="gotcha">Gotchas</option><option value="episode">Episodes</option><option value="reference">Documents</option></select><div class="set" role="group" aria-label="Layout"><button type="button" class="is-on" data-mem-layout="grid">Grid</button><button type="button" data-mem-layout="list">List</button><button type="button" data-mem-layout="table">Table</button></div></div>
-<div class="split"><div id="memories-collection"></div><aside id="memories-side-peek" class="read" aria-label="Selected memory"></aside></div></div></section>
+<section id="view-memories" class="view" aria-label="Memories"><div class="pad">
+<div class="title"><h2>Memories</h2><p id="memories-meta"></p></div>
+<div class="filters" id="memories-tools">
+<input id="mem-search-input" type="search" placeholder="Search memories" aria-label="Search memories" autocomplete="off">
+<select id="mem-ns-select" aria-label="Project area"></select>
+<select id="mem-class-select" aria-label="Kind"><option value="all">Every kind</option><option value="decision">Decisions</option><option value="convention">Conventions</option><option value="preference">Preferences</option><option value="gotcha">Gotchas</option><option value="fact">Facts</option><option value="episode">Episodes</option><option value="reference">References</option><option value="document">Documents</option></select>
+<select id="mem-status-select" aria-label="Status"><option value="active">In use</option><option value="superseded">Replaced</option><option value="forgotten">Forgotten</option><option value="all">Any status</option></select>
+<div class="set wide" role="group" aria-label="Layout"><button type="button" class="is-on" data-mem-layout="list">List</button><button type="button" data-mem-layout="table">Table</button></div>
+</div>
+<div class="split" id="memories-split"><div id="memories-collection"></div><aside id="memories-side-peek" class="read item" aria-label="Selected memory"></aside></div>
+</div></section>
 
-<section id="view-recall" class="view" aria-label="Recall"><div class="pad"><div class="title"><h2>Recall</h2><p>Ask something, set a limit, and see what an agent would be given.</p></div>
-<div class="ask"><label class="vh" for="recall-query-input">Question</label><input id="recall-query-input" type="text" placeholder="Why did we choose this database?"><div class="try"><button type="button" data-recall-preset="why sqlite wal locking fts5">why sqlite wal</button><button type="button" data-recall-preset="secret guard credentials mcp">secret guard</button><button type="button" data-recall-preset="level major gotcha hybrid rrf">hybrid gotcha</button><button type="button" data-recall-preset="swift kotlin ffi sync encryption">sync encryption</button></div>
-<div class="limit"><label for="recall-budget-slider">Limit</label><input id="recall-budget-slider" type="range" min="512" max="16000" step="128" value="3600"><output id="recall-budget-val" for="recall-budget-slider">3,600 characters</output></div>
-<div class="filters"><select id="recall-ns-select" aria-label="Project area"></select><div class="set" role="group" aria-label="Search in"><button type="button" class="is-on" data-recall-mode="hybrid">Everything</button><button type="button" data-recall-mode="memories">Memories</button><button type="button" data-recall-mode="chunks">Documents</button></div></div></div>
-<div class="split even"><div><h3>Best matches</h3><div id="recall-hits-list"></div></div><div class="pack stage"><div class="pack-top"><h3>What the agent gets</h3><button type="button" class="btn lit" id="pack-copy">Copy</button></div><p id="recall-pack-stats"></p><pre tabindex="0"><code id="recall-context-pack"></code></pre></div></div></div></section>
+<section id="view-recall" class="view" aria-label="Recall"><div class="pad">
+<div class="title"><h2>Recall</h2><p>Ask something, set a limit, and see what an agent would be given.</p></div>
+<div class="ask">
+<input id="recall-query-input" type="search" aria-label="Question" placeholder="Why did we choose this database?" autocomplete="off">
+<p class="try" data-when="sample">Or try <button type="button" data-recall-preset="How are secrets kept out?">How are secrets kept out?</button> <button type="button" data-recall-preset="What goes wrong with ranking?">What goes wrong with ranking?</button> <button type="button" data-recall-preset="Does it work offline?">Does it work offline?</button></p>
+<div class="filters">
+<div class="limit"><label for="recall-budget-slider">Limit</label><input id="recall-budget-slider" type="range" min="400" max="12000" step="100" value="2000"><output id="recall-budget-val" for="recall-budget-slider">2,000 characters</output></div>
+<select id="recall-ns-select" aria-label="Project area"></select>
+<div class="set" role="group" aria-label="Look in" data-when="sample"><button type="button" class="is-on" data-recall-mode="hybrid">Everything</button><button type="button" data-recall-mode="memories">Memories</button><button type="button" data-recall-mode="chunks">Documents</button></div>
+</div></div>
+<div class="split even"><div><h3>Matches</h3><div id="recall-hits-list"></div></div>
+<div class="pack stage" id="recall-pack"><div class="pack-top"><h3>What the agent gets</h3><button type="button" class="btn lit" id="pack-copy">Copy</button></div><p id="recall-pack-stats" aria-live="polite"></p><pre tabindex="0"><code id="recall-context-pack"></code></pre></div></div>
+</div></section>
 
-<section id="view-profile" class="view" aria-label="Profile"><div class="pad"><div class="title"><h2>Profile</h2><p id="profile-meta"></p></div>
-<div class="filters"><select id="profile-ns-select" aria-label="Project area"></select><button type="button" class="btn" id="profile-rebuild-btn">Rebuild</button></div>
-<div class="buckets"><div><h3>Always true here</h3><ul id="profile-static-list"></ul></div><div><h3>On right now</h3><ul id="profile-dynamic-list"></ul></div><div><h3>Preferences</h3><ul id="bucket-preferences"></ul></div><div><h3>Decisions</h3><ul id="bucket-decisions"></ul></div><div><h3>Conventions</h3><ul id="bucket-conventions"></ul></div><div><h3>Goals and conclusions</h3><ul id="bucket-goals"></ul></div></div>
-<details class="raw"><summary>See the profile as JSON</summary><pre tabindex="0"><code id="profile-json-pre"></code></pre></details></div></section>
+<section id="view-profile" class="view" aria-label="Profile"><div class="pad">
+<div class="title"><h2>Profile</h2><p>What an agent knows about the project before it asks anything.</p></div>
+<div class="filters"><select id="profile-ns-select" aria-label="Project area"></select><button type="button" class="btn" id="profile-copy">Copy as JSON</button></div>
+<div class="buckets" id="profile-body"></div>
+</div></section>
 
-<section id="view-dream" class="view" aria-label="Add notes"><div class="pad"><div class="title"><h2>Add notes</h2><p>Paste meeting notes or a write-up. Trove picks out the decisions, conventions and gotchas.</p></div>
-<div class="split even"><div class="form"><div class="two"><label>Title<input id="dream-title-input" type="text"></label><label>Project area<input id="dream-ns-input" type="text" value="engine"></label></div><label>Notes<textarea id="dream-content-input" placeholder="Decision: we moved the token store to SQLite."></textarea></label><div class="row"><button type="button" class="btn main" id="dream-run-btn">Add to memory</button><button type="button" class="btn" data-dream-sample="incident">Use an incident sample</button><button type="button" class="btn" data-dream-sample="research">Use a research sample</button></div><div id="dream-last-output" aria-live="polite"></div></div>
-<div><h3>Waiting for your yes</h3><div id="dream-pending-list"></div></div></div>
-<div class="row vault"><button type="button" class="btn" id="vault-export-btn">Export</button><button type="button" class="btn" id="vault-import-btn">Import</button><button type="button" class="btn" id="vault-reset-btn">Go back to the sample data</button><input type="file" id="vault-import-file" accept="application/json" aria-label="Import a file" hidden></div></div></section>
+<section id="view-dream" class="view" aria-label="Add notes"><div class="pad">
+<div class="title"><h2>Add notes</h2><p>Paste meeting notes or a write-up. Trove keeps the decisions, conventions and gotchas.</p></div>
+<div class="split even">
+<div><form class="form" id="dream-form" novalidate>
+<label>Notes<textarea id="dream-content-input" placeholder="Decision: we moved the token store to SQLite.&#10;Gotcha: phones with a wrong clock get signed out."></textarea></label>
+<p class="fine">One point on each line works best. Start a line with Decision, Convention or Gotcha to file it yourself.</p>
+<div class="two"><label>Title<input id="dream-title-input" type="text" placeholder="Optional" autocomplete="off"></label>
+<label>Project area<select id="dream-ns-select" aria-label="Project area"></select></label></div>
+<label id="dream-ns-new" hidden>Name of the new area<input id="dream-ns-input" type="text" autocomplete="off"></label>
+<p class="problem" id="dream-problem" role="alert" hidden></p>
+<div class="row"><button type="submit" class="btn main" id="dream-run-btn">Add to memory</button></div>
+<p class="try" data-when="sample">Nothing to paste? Use <button type="button" data-dream-sample="incident">an incident</button> or <button type="button" data-dream-sample="research">a test report</button></p>
+</form><div id="dream-last-output" class="added" aria-live="polite"></div></div>
+<div><h3>Waiting for your yes</h3><ul id="dream-pending-list" class="offers"></ul></div>
+</div></div></section>
 </main>
-<dialog id="supersede-modal" aria-labelledby="supersede-modal-title"><h2 id="supersede-modal-title">Replace this memory</h2><p id="supersede-original-preview"></p><label>Title<input id="supersede-title-input" type="text"></label><label>What’s true now<textarea id="supersede-content-input"></textarea></label><label>Why it changed<input id="supersede-reason-input" type="text"></label><p class="fine">The old version is kept, and linked to the new one.</p><div class="row"><button type="button" class="btn main" id="supersede-confirm-btn">Replace</button><button type="button" class="btn" id="supersede-cancel-btn">Cancel</button></div></dialog>
+
+<dialog id="supersede-modal" aria-labelledby="supersede-modal-title"><form id="supersede-form" class="form" novalidate>
+<h2 id="supersede-modal-title">Replace this memory</h2>
+<label>What’s true now<textarea id="supersede-content-input"></textarea></label>
+<label>Title<input id="supersede-title-input" type="text" autocomplete="off"></label>
+<label>Why it changed<input id="supersede-reason-input" type="text" placeholder="Optional" autocomplete="off"></label>
+<p class="fine">Agents get the new version from now on. The old one is kept, and linked to it.</p>
+<p class="problem" id="supersede-problem" role="alert" hidden></p>
+<div class="row"><button type="submit" class="btn main" id="supersede-confirm-btn">Replace</button><button type="button" class="btn" data-close>Cancel</button></div>
+</form></dialog>
+<dialog id="connect-modal" aria-labelledby="connect-title"><form id="connect-form" class="form" novalidate>
+<h2 id="connect-title">Open the Trove on this computer</h2>
+<p>Start it in a terminal first:</p>
+<pre class="cmd"><code>trove serve</code></pre>
+<label>Address<input id="connect-address" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+<label id="connect-token-row" hidden>Token<input id="connect-token" type="password" autocomplete="off"></label>
+<p class="fine">The Studio talks to it directly. Nothing leaves this computer.</p>
+<p class="problem" id="connect-problem" role="alert" hidden></p>
+<div class="row"><button type="submit" class="btn main" id="connect-yes">Open</button><button type="button" class="btn" data-close>Cancel</button></div>
+</form></dialog>
+<dialog id="ask-modal" aria-labelledby="ask-title" aria-describedby="ask-text"><form method="dialog" class="form">
+<h2 id="ask-title"></h2><p id="ask-text"></p>
+<div class="row"><button class="btn main" id="ask-yes" value="yes"></button><button class="btn" value="no" autofocus>Cancel</button></div>
+</form></dialog>
+<input type="file" id="vault-import-file" accept="application/json,.json" aria-label="Open a saved copy" hidden>
+<div id="studio-toast" class="toast" role="status"></div>
+<noscript><p class="noscript">The Studio needs JavaScript, which is switched off in this browser.</p></noscript>
 <script type="module" src="/assets/js/studio.js"></script>
-</body>
-</html>
+</body></html>

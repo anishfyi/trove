@@ -1,8 +1,6 @@
 /**
- * Trove HQ — Interactive Memory Graph Engine & Canvas Renderer
- * Documents render as crisp rounded rectangles; memories render as hexagons
- * colored by class with typed curved edges (updates, extends, derives,
- * contradicts, references) and deterministic collision-free layout.
+ * The Studio's map: turns documents, memories and links into a layout, and draws it on a canvas.
+ * Documents are rectangles. Memories are hexagons in the colour of their kind.
  */
 
 export const MEMORY_CLASSES = {
@@ -11,8 +9,8 @@ export const MEMORY_CLASSES = {
   episode: { label: 'Episode', light: '#0f766e', night: '#5eead4', tintLight: '#ecfdf5', tintNight: '#0d2926' },
   decision: { label: 'Decision', light: '#b8126f', night: '#ff9fd2', tintLight: '#fdf0f7', tintNight: '#371527' },
   convention: { label: 'Convention', light: '#187a44', night: '#46c47e', tintLight: '#ecfaf2', tintNight: '#0e291b' },
-  gotcha: { label: 'Gotcha', light: '#b82929', night: '#ff6b6b', tintLight: '#fef2f2', tintNight: '#331416' },
-  reference: { label: 'Reference', light: '#b4690e', night: '#f0b254', tintLight: '#fff8eb', tintNight: '#30220f' },
+  gotcha: { label: 'Gotcha', light: '#a8460b', night: '#ff9d5c', tintLight: '#fff1e6', tintNight: '#351c0c' },
+  reference: { label: 'Reference', light: '#6f6410', night: '#ddcf62', tintLight: '#faf6da', tintNight: '#29260c' },
 };
 
 /** What a link says, in the words the Studio uses. */
@@ -20,15 +18,12 @@ const EDGE_WORDS = {
   updates: 'replaces', extends: 'adds to', derives: 'follows from', contradicts: 'disagrees with', references: 'mentions',
 };
 
-/** Height the buttons take at the top of the map. */
-const TOOLBAR = 64;
-
 export const EDGE_TYPES = {
   updates: { label: 'Updates', light: '#b8126f', night: '#ff9fd2', dashed: false, arrow: true },
   extends: { label: 'Extends', light: '#187a44', night: '#46c47e', dashed: false, arrow: true },
   derives: { label: 'Derives', light: '#734fde', night: '#a98dff', dashed: true, arrow: true },
-  contradicts: { label: 'Contradicts', light: '#b82929', night: '#ff6b6b', dashed: true, arrow: true },
-  references: { label: 'References', light: '#858b96', night: 'rgba(255,255,255,0.34)', dashed: false, arrow: false },
+  contradicts: { label: 'Contradicts', light: '#a8460b', night: '#ff9d5c', dashed: true, arrow: true },
+  references: { label: 'References', light: '#5a665f', night: '#9aa8a0', dashed: false, arrow: false },
 };
 
 function hashString(str) {
@@ -52,7 +47,6 @@ export function buildMemoryGraph(data = {}, options = {}) {
     showSuperseded = true,
     showForgotten = false,
     namespace = 'all',
-    query = '',
   } = options;
 
   const docs = Array.isArray(data.documents) ? data.documents : [];
@@ -63,16 +57,11 @@ export function buildMemoryGraph(data = {}, options = {}) {
     rawEdges.filter((e) => e.type === 'updates').map((e) => e.target)
   );
 
-  const q = query.trim().toLowerCase();
   const nodes = [];
   const nodeMap = new Map();
 
   for (const doc of docs) {
     if (namespace !== 'all' && doc.namespace && doc.namespace !== namespace) continue;
-    if (q) {
-      const hay = `${doc.title || ''} ${doc.summary || ''} ${doc.content || ''}`.toLowerCase();
-      if (!hay.includes(q)) continue;
-    }
     const node = {
       id: doc.id,
       kind: 'document',
@@ -87,9 +76,9 @@ export function buildMemoryGraph(data = {}, options = {}) {
       superseded: false,
       forgotten: Boolean(doc.forgotten),
       createdAt: doc.createdAt || '',
-      radius: 44,
-      width: 92,
-      height: 58,
+      radius: 50,
+      width: 100,
+      height: 66,
       raw: doc,
     };
     if (node.forgotten && !showForgotten) continue;
@@ -105,10 +94,6 @@ export function buildMemoryGraph(data = {}, options = {}) {
     const isForgotten = mem.status === 'forgotten' || Boolean(mem.forgotten);
     if (isSuperseded && !showSuperseded) continue;
     if (isForgotten && !showForgotten) continue;
-    if (q) {
-      const hay = `${mem.title || ''} ${mem.content || ''} ${cls} ${(mem.tags || []).join(' ')}`.toLowerCase();
-      if (!hay.includes(q)) continue;
-    }
 
     const node = {
       id: mem.id,
@@ -125,7 +110,7 @@ export function buildMemoryGraph(data = {}, options = {}) {
       version: mem.version ?? 1,
       createdAt: mem.createdAt || '',
       tags: mem.tags || [],
-      radius: 37,
+      radius: 50,
       raw: mem,
     };
     nodes.push(node);
@@ -147,7 +132,7 @@ export function buildMemoryGraph(data = {}, options = {}) {
     });
   }
 
-  // Group clusters by namespace for consumer mode ambient clouds
+  // One group for each project area
   const clusterMap = new Map();
   for (const n of nodes) {
     const key = n.namespace || 'core';
@@ -163,170 +148,161 @@ export function buildMemoryGraph(data = {}, options = {}) {
   };
 }
 
-/** A title on at most two lines of about `max` characters, broken between words. */
-function twoLines(title, max) {
+/** A title on at most two lines, broken between words. `fits` says whether a line has room. */
+function twoLines(title, fits) {
   const rows = [''];
   for (const word of title.split(/\s+/)) {
     const last = rows[rows.length - 1];
-    if (!last || (last + ' ' + word).length <= max) rows[rows.length - 1] = last ? `${last} ${word}` : word;
+    if (!last || fits(`${last} ${word}`)) rows[rows.length - 1] = last ? `${last} ${word}` : word;
     else if (rows.length < 2) rows.push(word);
-    else { rows[1] = `${last.replace(/[\s,.;:]+$/, '')}…`; break; }
+    else {
+      const words = last.split(' ');
+      while (words.length > 1 && !fits(`${words.join(' ')}…`)) words.pop();
+      rows[1] = `${words.join(' ').replace(/[\s,.;:]+$/, '')}…`;
+      break;
+    }
   }
   return rows;
 }
 
+/** Room each item gets on the map: its shape, and two lines of title below it. */
+const CELL = { w: 178, h: 158 };
+/** Space inside an area's edge, and above its first row for its name. */
+const INSET = { x: 22, top: 50, bottom: 16 };
+/** Space between two areas. */
+const GAP = 18;
+
+/** Honeycomb places for `count` items in `cols` columns. Every second row moves half a step right. */
+function honeycomb(count, cols) {
+  const rows = Math.ceil(count / cols);
+  const shift = rows > 1 && cols > 1 ? CELL.w / 2 : 0;
+  const cells = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) cells.push({ x: (col + 0.5) * CELL.w + (row % 2 ? shift : 0), y: (row + 0.5) * CELL.h });
+  }
+  return { cells, w: cols * CELL.w + shift, h: rows * CELL.h };
+}
+
+/** Linked items first and next to each other, so the swaps below start from something sensible. */
+function byLinks(nodes, near) {
+  const inArea = new Set(nodes.map((n) => n.id));
+  const order = [];
+  const seen = new Set();
+  const starts = [...nodes].sort((a, b) => near.get(b.id).length - near.get(a.id).length || hashString(a.id) - hashString(b.id));
+  for (const start of starts) {
+    const queue = [start.id];
+    while (queue.length) {
+      const id = queue.shift();
+      if (seen.has(id) || !inArea.has(id)) continue;
+      seen.add(id);
+      order.push(id);
+      queue.push(...near.get(id));
+    }
+  }
+  return order;
+}
+
 /**
- * Deterministic seeded force-directed + collision-relaxation layout.
- * Guarantees non-overlapping coordinates for all nodes.
+ * Lays the map out: one box for each area, and a honeycomb inside it, with linked items close together.
+ * The same memories always give the same map, and no two items or titles overlap.
  */
 export function layoutMemoryGraph(graph, options = {}) {
   const width = options.width ?? 1000;
   const height = options.height ?? 680;
-  const padding = options.padding ?? 34;
-  const iterations = options.iterations ?? 140;
+  const maxWidth = options.maxWidth ?? Infinity;
 
-  const nodes = graph.nodes.map((n, index) => {
-    const clusterIdx = Math.max(0, graph.clusters.findIndex((c) => c.id === n.namespace));
-    const clusterCount = Math.max(1, graph.clusters.length);
-    const clusterAngle = (clusterIdx / clusterCount) * Math.PI * 2 - Math.PI / 2;
-    const clusterR = clusterCount > 1 ? Math.min(width, height) * 0.3 : 0;
-    const cx = width * 0.5 + Math.cos(clusterAngle) * clusterR;
-    const cy = height * 0.5 + Math.sin(clusterAngle) * clusterR;
-
-    const h1 = hashString(`${n.id}:a:${index}`);
-    const h2 = hashString(`${n.id}:b:${index}`);
-    const angle = h1 * Math.PI * 2;
-    const spread = (n.kind === 'document' ? 60 : 120) + h2 * 130;
-
-    return {
-      ...n,
-      x: cx + Math.cos(angle) * spread,
-      y: cy + Math.sin(angle) * spread,
-      vx: 0,
-      vy: 0,
-    };
-  });
-
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const edges = graph.edges.map((e) => ({ ...e }));
-
-  for (let iter = 0; iter < iterations; iter++) {
-    const cool = 1 - iter / iterations;
-
-    // Pairwise repulsion + collision push
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let dist = Math.hypot(dx, dy);
-        if (dist < 0.01) {
-          const angle = hashString(`${a.id}:${b.id}`) * Math.PI * 2;
-          dx = Math.cos(angle);
-          dy = Math.sin(angle);
-          dist = 1;
-        }
-        const minDist = a.radius + b.radius + padding;
-        const ux = dx / dist;
-        const uy = dy / dist;
-
-        // Long-range electrostatic repulsion
-        const repulse = (7600 / (dist * dist + 140)) * (0.4 + 0.6 * cool);
-        a.vx -= ux * repulse;
-        a.vy -= uy * repulse;
-        b.vx += ux * repulse;
-        b.vy += uy * repulse;
-
-        // Hard collision separation
-        if (dist < minDist) {
-          const push = (minDist - dist) * 0.52;
-          a.x -= ux * push;
-          a.y -= uy * push;
-          b.x += ux * push;
-          b.y += uy * push;
-        }
-      }
-    }
-
-    // Spring attraction along edges
-    for (const e of edges) {
-      const s = byId.get(e.source);
-      const t = byId.get(e.target);
-      if (!s || !t) continue;
-      const dx = t.x - s.x;
-      const dy = t.y - s.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const ideal = e.type === 'updates' ? 150 : e.type === 'references' ? 172 : 190;
-      const force = (dist - ideal) * 0.032 * cool;
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      s.vx += fx;
-      s.vy += fy;
-      t.vx -= fx;
-      t.vy -= fy;
-    }
-
-    // Gentle centering gravity per namespace cluster
-    const clusterCount = Math.max(1, graph.clusters.length);
-    for (const n of nodes) {
-      const cIdx = Math.max(0, graph.clusters.findIndex((c) => c.id === n.namespace));
-      const cAngle = (cIdx / clusterCount) * Math.PI * 2 - Math.PI / 2;
-      const cR = clusterCount > 1 ? Math.min(width, height) * 0.28 : 0;
-      const gx = width * 0.5 + Math.cos(cAngle) * cR;
-      const gy = height * 0.5 + Math.sin(cAngle) * cR;
-      n.vx += (gx - n.x) * 0.008;
-      n.vy += (gy - n.y) * 0.008;
-
-      n.x += n.vx * 0.45;
-      n.y += n.vy * 0.45;
-      n.vx *= 0.72;
-      n.vy *= 0.72;
-    }
+  const near = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    near.get(e.source)?.push(e.target);
+    near.get(e.target)?.push(e.source);
   }
 
-  // Final deterministic non-overlap pass (guarantees zero overlaps)
-  for (let pass = 0; pass < 36; pass++) {
-    let moved = false;
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let dist = Math.hypot(dx, dy);
-        const minDist = a.radius + b.radius + padding;
-        if (dist < minDist) {
-          if (dist < 0.001) {
-            dx = 1;
-            dy = 0;
-            dist = 1;
-          }
-          const push = (minDist - dist) * 0.52;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          a.x -= ux * push;
-          a.y -= uy * push;
-          b.x += ux * push;
-          b.y += uy * push;
-          moved = true;
-        }
-      }
+  // Try several shapes for the areas and keep the one that fills the screen best
+  const areas = [...graph.clusters].sort((a, b) => b.memberIds.length - a.memberIds.length || (a.id < b.id ? -1 : 1));
+  const total = areas.reduce((sum, a) => sum + a.memberIds.length, 0);
+  const place = (wide, perRow) => {
+    const shelves = [];
+    let shelf = null;
+    for (const area of areas) {
+      const n = area.memberIds.length;
+      const most = Math.max(1, Math.floor((Math.min(maxWidth, 1e6) - INSET.x * 2) / CELL.w - 0.5));
+      const cols = Math.max(1, Math.min(n, most, Math.round(Math.sqrt(n * wide))));
+      const comb = honeycomb(n, cols);
+      const box = { id: area.id, area, comb, w: comb.w + INSET.x * 2, h: comb.h + INSET.top + INSET.bottom };
+      if (!shelf || shelf.w + GAP + box.w > perRow) shelves.push((shelf = { boxes: [], w: -GAP, h: 0 }));
+      shelf.boxes.push(box);
+      shelf.w += GAP + box.w;
+      shelf.h = Math.max(shelf.h, box.h);
     }
-    if (!moved) break;
-  }
-
-  // Maps come out round and screens are wide, so spread the map sideways to fill the view.
-  // Every distance grows or stays the same, so nothing can start to overlap.
-  const stretch = Math.max(1, Math.min(1.7, (width / height) * 0.98));
-  for (const n of nodes) n.x = width * 0.5 + (n.x - width * 0.5) * stretch;
-
-  return {
-    ...graph,
-    nodes,
-    nodeMap: byId,
-    edges,
+    const w = Math.max(0, ...shelves.map((s) => s.w));
+    const h = shelves.reduce((sum, s) => sum + s.h + GAP, -GAP);
+    return { shelves, w, h, zoom: w > maxWidth ? 0 : Math.min(width / w, height / h) };
   };
+  let best = null;
+  const side = Math.sqrt(Math.max(1, total) * CELL.w * CELL.h * 1.5 * (width / height));
+  for (const wide of [0.4, 0.7, 1, 1.5, 2.2, 3.2, 5, 9]) {
+    for (const k of [0.5, 0.65, 0.8, 0.95, 1.1, 1.3, 1.6, 2]) {
+      const perRow = Math.min(maxWidth, side * k);
+      const tried = place(wide, perRow);
+      if (!best || tried.zoom > best.zoom + 1e-6) best = tried;
+    }
+  }
+  if (!best.zoom) best = place(0.01, maxWidth);
+
+  const spots = new Map();
+  const clusters = [];
+  let top = 0;
+  for (const shelf of best.shelves) {
+    // Every row of areas is stretched to the same width, so the map has straight edges
+    const extra = (best.w - shelf.w) / shelf.boxes.length;
+    let left = 0;
+    for (const box of shelf.boxes) {
+      const w = box.w + extra;
+      const members = box.area.memberIds;
+      clusters.push({ id: box.id, memberIds: members, x: left, y: top, w, h: shelf.h });
+      const dx = left + (w - box.comb.w) / 2;
+      const dy = top + INSET.top;
+      box.cells = box.comb.cells.map((c) => ({ x: c.x + dx, y: c.y + dy }));
+      byLinks(members.map((id) => graph.nodeMap.get(id)), near).forEach((id, i) => spots.set(id, box.cells[i]));
+      left += w + GAP;
+    }
+    top += shelf.h + GAP;
+  }
+
+  // Swap items inside an area while that makes the links shorter. Large areas only look at places close by.
+  const cost = (id, spot, skip) => near.get(id).reduce((sum, other) => {
+    const o = other === skip ? null : spots.get(other);
+    return o ? sum + Math.hypot(o.x - spot.x, (o.y - spot.y) * 1.15) : sum;
+  }, 0);
+  for (const shelf of best.shelves) {
+    for (const box of shelf.boxes) {
+      const { cells } = box;
+      const who = cells.map((c) => box.area.memberIds.find((id) => spots.get(id) === c) ?? null);
+      const reach = cells.length > 120 ? 24 : cells.length;
+      for (let pass = 0; pass < (cells.length > 400 ? 2 : 10); pass++) {
+        let moved = false;
+        for (let i = 0; i < cells.length; i++) {
+          for (let j = i + 1; j < Math.min(cells.length, i + reach); j++) {
+            const [a, b] = [who[i], who[j]];
+            if (!a && !b) continue;
+            const now = (a ? cost(a, cells[i], b) : 0) + (b ? cost(b, cells[j], a) : 0);
+            const then = (a ? cost(a, cells[j], b) : 0) + (b ? cost(b, cells[i], a) : 0);
+            if (then < now - 0.5) {
+              who[i] = b;
+              who[j] = a;
+              if (a) spots.set(a, cells[j]);
+              if (b) spots.set(b, cells[i]);
+              moved = true;
+            }
+          }
+        }
+        if (!moved) break;
+      }
+    }
+  }
+
+  const nodes = graph.nodes.map((n) => ({ ...n, x: spots.get(n.id).x, y: spots.get(n.id).y - 22 }));
+  return { ...graph, nodes, nodeMap: new Map(nodes.map((n) => [n.id, n])), edges: graph.edges.map((e) => ({ ...e })), clusters, width: best.w, height: Math.max(0, top - GAP) };
 }
 
 /**
@@ -394,561 +370,515 @@ export function getNodeLineage(graph, nodeId) {
   };
 }
 
-/**
- * Interactive HTML5 Canvas renderer for the Memory Graph.
- */
+const MIN_ZOOM = 0.03;
+const MAX_ZOOM = 2.6;
+/** The smallest zoom at which titles can be read. The map opens at this or closer. */
+const READABLE = 0.78;
+/** With more items than this, the map opens as an overview. */
+const MANY = 60;
+const clampZoom = (z) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+
+const LOOK = {
+  light: { page: '#fef6f9', dot: 'rgba(16,52,34,0.10)', area: '#fbeaf2', name: '#4a5f54', ink: '#062919', pick: '#b8126f', halo: '#f5cfe1', card: '#ffffff', back: '#fce1ec', edge: 'rgba(16,52,34,0.34)', lines: 'rgba(16,52,34,0.35)' },
+  night: { page: '#04170d', dot: 'rgba(255,255,255,0.10)', area: '#0e2017', name: '#b3bdb7', ink: '#f7e6ec', pick: '#ff9fd2', halo: '#43202f', card: '#113323', back: '#092417', edge: 'rgba(255,255,255,0.40)', lines: 'rgba(255,255,255,0.45)' },
+};
+
+/** Draws the map, and lets people move around it with a mouse, a finger or the keyboard. */
 export class MemoryGraphCanvas {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.mode = options.mode || 'console'; // 'console' | 'consumer'
     this.onSelect = options.onSelect || (() => {});
     this.onOpen = options.onOpen || (() => {});
-    this.graph = { nodes: [], edges: [], nodeMap: new Map(), clusters: [] };
+    this.graph = { nodes: [], edges: [], nodeMap: new Map(), clusters: [], width: 0, height: 0 };
+    this.found = null; // ids that match the search box, or null when it is empty
+    this.top = 0; // height the buttons take at the top of the map
 
     this.width = 800;
     this.height = 600;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-
+    this.dpr = 1;
     this.camera = { x: 0, y: 0, zoom: 1 };
     this.selectedId = null;
     this.hoveredId = null;
     this.draggingNode = null;
-    this.isPanning = false;
-    this.panStart = { x: 0, y: 0, cx: 0, cy: 0 };
+    this.pointers = new Map();
     this.pointerMoved = false;
 
     this.canvas.setAttribute('tabindex', '0');
     this.canvas.setAttribute('role', 'application');
-    this.canvas.setAttribute('aria-label', 'Interactive Memory Graph Canvas');
-
     this._bindEvents();
-    this._observeThemeAndSize();
+    this._mo = new MutationObserver(() => this.render());
+    this._mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    this._ro = new ResizeObserver(() => this.resize());
+    this._ro.observe(this.canvas);
+    document.fonts?.ready.then(() => this.render());
     this.resize();
   }
 
-  _isNight() {
-    return document.documentElement.classList.contains('is-night');
-  }
-
   _bindEvents() {
+    const cursor = (name) => { this.canvas.style.cursor = name; };
     this._onPointerDown = (e) => {
-      const pt = this._clientToWorld(e.clientX, e.clientY);
-      const hit = this._hitTest(pt.x, pt.y);
-      this.pointerMoved = false;
       this.canvas.focus({ preventScroll: true });
-
-      if (hit) {
-        this.draggingNode = hit;
-        this.canvas.style.cursor = 'grabbing';
-      } else {
-        this.isPanning = true;
-        this.panStart = {
-          x: e.clientX,
-          y: e.clientY,
-          cx: this.camera.x,
-          cy: this.camera.y,
-        };
-        this.canvas.style.cursor = 'grabbing';
-      }
       this.canvas.setPointerCapture?.(e.pointerId);
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.pointerMoved = false;
+        this.start = { x: e.clientX, y: e.clientY };
+        const pt = this._clientToWorld(e.clientX, e.clientY);
+        // A finger moves the map. A mouse can also move one item.
+        this.draggingNode = e.pointerType === 'touch' ? null : this._hitTest(pt.x, pt.y);
+        cursor('grabbing');
+      } else {
+        this.draggingNode = null;
+        this.pointerMoved = true;
+      }
     };
 
     this._onPointerMove = (e) => {
-      const pt = this._clientToWorld(e.clientX, e.clientY);
-      if (this.draggingNode) {
-        this.draggingNode.x = pt.x;
-        this.draggingNode.y = pt.y;
-        this.pointerMoved = true;
-        this.render();
+      const last = this.pointers.get(e.pointerId);
+      if (!last) {
+        const pt = this._clientToWorld(e.clientX, e.clientY);
+        const id = this._hitTest(pt.x, pt.y)?.id ?? null;
+        if (id !== this.hoveredId) {
+          this.hoveredId = id;
+          cursor(id ? 'pointer' : 'grab');
+          this.render();
+        }
         return;
       }
-      if (this.isPanning) {
-        const dx = (e.clientX - this.panStart.x) / this.camera.zoom;
-        const dy = (e.clientY - this.panStart.y) / this.camera.zoom;
-        if (Math.hypot(dx, dy) > 2) this.pointerMoved = true;
-        this.camera.x = this.panStart.cx + dx;
-        this.camera.y = this.panStart.cy + dy;
-        this.render();
-        return;
+      if (Math.hypot(e.clientX - this.start.x, e.clientY - this.start.y) > 4) this.pointerMoved = true;
+      if (!this.pointerMoved) return;
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      if (this.pointers.size === 2) {
+        // Two fingers: zoom by how far apart they are, around the point between them
+        const other = [...this.pointers].find(([id]) => id !== e.pointerId)[1];
+        const before = Math.hypot(last.x - other.x, last.y - other.y) || 1;
+        const after = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
+        this._pan(dx / 2, dy / 2);
+        this._zoomAt((e.clientX + other.x) / 2, (e.clientY + other.y) / 2, after / before);
+      } else if (this.draggingNode) {
+        this.draggingNode.x += dx / this.camera.zoom;
+        this.draggingNode.y += dy / this.camera.zoom;
+      } else {
+        this._pan(dx, dy);
       }
-
-      const hit = this._hitTest(pt.x, pt.y);
-      const nextHover = hit ? hit.id : null;
-      if (nextHover !== this.hoveredId) {
-        this.hoveredId = nextHover;
-        this.canvas.style.cursor = hit ? 'pointer' : 'grab';
-        this.render();
-      }
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.render();
     };
 
     this._onPointerUp = (e) => {
-      const pt = this._clientToWorld(e.clientX, e.clientY);
-      if (!this.pointerMoved) {
-        const hit = this._hitTest(pt.x, pt.y);
-        this.selectNode(hit ? hit.id : null);
+      if (!this.pointers.delete(e.pointerId)) return;
+      if (!this.pointerMoved && e.type === 'pointerup') {
+        const pt = this._clientToWorld(e.clientX, e.clientY);
+        this.selectNode(this._hitTest(pt.x, pt.y)?.id ?? null, { move: false });
       }
-      this.draggingNode = null;
-      this.isPanning = false;
-      this.canvas.style.cursor = this.hoveredId ? 'pointer' : 'grab';
-      this.canvas.releasePointerCapture?.(e.pointerId);
+      if (!this.pointers.size) this.draggingNode = null;
+      cursor(this.hoveredId ? 'pointer' : 'grab');
+    };
+
+    this._onPointerLeave = () => {
+      if (!this.hoveredId || this.pointers.size) return;
+      this.hoveredId = null;
+      this.render();
     };
 
     this._onWheel = (e) => {
       e.preventDefault();
-      const rect = this.canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const before = this._screenToWorld(mx, my);
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      this.camera.zoom = Math.max(0.3, Math.min(2.6, this.camera.zoom * factor));
-      const after = this._screenToWorld(mx, my);
-      this.camera.x += after.x - before.x;
-      this.camera.y += after.y - before.y;
+      // Lines or pages, from an ordinary wheel, are turned into pixels first
+      const step = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      this._zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-120, Math.min(120, step)) * (e.ctrlKey ? 0.01 : 0.0022)));
       this.render();
     };
 
+    const ARROWS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
     this._onKeyDown = (e) => {
-      if (!this.graph.nodes.length) return;
-      if (e.key === 'f' || e.key === 'F') {
-        this.fitToView();
-      } else if (e.key === '+' || e.key === '=') {
-        this.zoomBy(1.18);
-      } else if (e.key === '-') {
-        this.zoomBy(0.84);
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        const idx = this.graph.nodes.findIndex((n) => n.id === this.selectedId);
-        const next = this.graph.nodes[(idx + 1) % this.graph.nodes.length];
-        this.selectNode(next.id);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const idx = this.graph.nodes.findIndex((n) => n.id === this.selectedId);
-        const next = this.graph.nodes[(idx - 1 + this.graph.nodes.length) % this.graph.nodes.length];
-        this.selectNode(next.id);
-      } else if (e.key === 'Enter' && this.selectedId) {
-        e.preventDefault();
-        const node = this.graph.nodeMap.get(this.selectedId);
-        if (node) this.onOpen(node, getNodeLineage(this.graph, node.id));
-      }
+      if (!this.graph.nodes.length || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (ARROWS[e.key]) this._step(...ARROWS[e.key]);
+      else if (e.key === 'f' || e.key === 'F') this.fitToView();
+      else if (e.key === '+' || e.key === '=') this.zoomBy(1.2);
+      else if (e.key === '-') this.zoomBy(1 / 1.2);
+      else if (e.key === 'Escape' && this.selectedId) this.selectNode(null);
+      else if (e.key === 'Enter' && this.selectedId) this.onOpen(this.graph.nodeMap.get(this.selectedId));
+      else return;
+      e.preventDefault();
     };
 
-    this.canvas.addEventListener('pointerdown', this._onPointerDown);
-    this.canvas.addEventListener('pointermove', this._onPointerMove);
-    this.canvas.addEventListener('pointerup', this._onPointerUp);
-    this.canvas.addEventListener('wheel', this._onWheel, { passive: false });
-    this.canvas.addEventListener('keydown', this._onKeyDown);
+    this._events = { pointerdown: this._onPointerDown, pointermove: this._onPointerMove, pointerup: this._onPointerUp, pointercancel: this._onPointerUp, pointerleave: this._onPointerLeave, wheel: this._onWheel, keydown: this._onKeyDown };
+    for (const [name, run] of Object.entries(this._events)) this.canvas.addEventListener(name, run, { passive: false });
   }
 
-  _observeThemeAndSize() {
-    this._mo = new MutationObserver(() => this.render());
-    this._mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    this._ro = 'ResizeObserver' in window ? new ResizeObserver(() => this.resize()) : null;
-    this._ro?.observe(this.canvas);
+  /** The closest item in the direction of an arrow key. */
+  _step(dx, dy) {
+    const from = this.graph.nodeMap.get(this.selectedId);
+    if (!from) { this.selectNode(this.graph.nodes.reduce((a, b) => (b.y * 4 + b.x < a.y * 4 + a.x ? b : a)).id); return; }
+    let best = null;
+    let least = Infinity;
+    for (const n of this.graph.nodes) {
+      const along = (n.x - from.x) * dx + (n.y - from.y) * dy;
+      const across = Math.abs((n.x - from.x) * dy) + Math.abs((n.y - from.y) * dx);
+      if (along > 8 && along + across * 2 < least) { best = n; least = along + across * 2; }
+    }
+    if (best) this.selectNode(best.id);
   }
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    this.width = Math.max(320, Math.floor(rect.width || 720));
-    this.height = Math.max(360, Math.floor(rect.height || 560));
+    if (!rect.width || !rect.height) return;
+    const first = !this.sized;
+    const [w, h] = [this.width, this.height];
+    this.width = Math.floor(rect.width);
+    this.height = Math.floor(rect.height);
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.render();
+    this.sized = true;
+    // A new size gets a new layout, unless someone has already moved around and the width is the same
+    if (this.source && (first || this.width !== w || (this.height !== h && !this.moved))) this.setGraph(this.source, { relayout: true, show: this.show });
+    else this.render();
   }
 
-  setGraph(rawGraph, { preserveSelection = true, fit = true } = {}) {
-    this.graph = layoutMemoryGraph(rawGraph, {
-      width: Math.max(this.width, 920),
-      height: Math.max(this.height, 640),
-    });
-    if (!preserveSelection || !this.graph.nodeMap.has(this.selectedId)) {
-      this.selectedId = this.graph.nodes[0]?.id || null;
+  /** Shows a graph. Items keep their places unless items or links were added or removed. */
+  setGraph(source, { fit = true, relayout = false, show = () => true } = {}) {
+    this.source = source;
+    this.show = show;
+    const key = [...source.nodes.map((n) => n.id), '|', ...source.edges.map((e) => e.id)].join();
+    if (relayout || key !== this.key) {
+      // Up to MANY items the map is as wide as the screen at a readable size, so it only moves up and down. A larger one has the screen's shape.
+      const maxWidth = source.nodes.length > MANY ? Infinity : (this.width - 20) / READABLE;
+      this.laid = layoutMemoryGraph(source, { width: this.width - 24, height: Math.max(200, this.height - this.top - 24), maxWidth });
+      this.key = key;
+      fit = true;
+    } else {
+      // The same items: take their new details, keep where they are
+      this.laid.nodes = source.nodes.map((n) => { const old = this.laid.nodeMap.get(n.id); return { ...n, x: old.x, y: old.y }; });
+      this.laid.nodeMap = new Map(this.laid.nodes.map((n) => [n.id, n]));
+      this.laid.edges = source.edges;
     }
+    const nodes = this.laid.nodes.filter(show);
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    this.graph = { ...this.laid, nodes, nodeMap, edges: this.laid.edges.filter((e) => nodeMap.has(e.source) && nodeMap.has(e.target) && show(e)) };
+    if (!nodeMap.has(this.selectedId)) this.selectedId = null;
+    if (!nodeMap.has(this.hoveredId)) this.hoveredId = null;
     if (fit) this.openView();
     else this.render();
-    if (this.selectedId) {
-      this.onSelect(this.graph.nodeMap.get(this.selectedId), getNodeLineage(this.graph, this.selectedId));
-    } else {
-      this.onSelect(null, null);
-    }
   }
 
-  setMode(mode) {
-    this.mode = mode === 'consumer' ? 'consumer' : 'console';
+  /** Marks the items a search found. The others fade. If none of them is on the screen, the map goes to the first. */
+  setFound(ids) {
+    this.found = ids;
+    const onScreen = (n) => { const x = (n.x + this.camera.x) * this.camera.zoom; const y = (n.y + this.camera.y) * this.camera.zoom; return x > 0 && x < this.width && y > this.top && y < this.height; };
+    const nodes = ids ? [...ids].map((id) => this.graph.nodeMap.get(id)) : [];
+    if (nodes.length && !nodes.some(onScreen)) this._bringIntoView(nodes[0]);
     this.render();
   }
 
-  selectNode(nodeId) {
-    this.selectedId = nodeId;
-    const node = nodeId ? this.graph.nodeMap.get(nodeId) : null;
-    if (node) this._bringIntoView(node);
-    this.onSelect(node || null, node ? getNodeLineage(this.graph, node.id) : null);
+  selectNode(id, { move = true, quiet = false } = {}) {
+    const node = this.graph.nodeMap.get(id) || null;
+    this.selectedId = node?.id ?? null;
+    if (node) this.moved = true;
+    if (node && move) this._bringIntoView(node);
     this.render();
+    if (!quiet) this.onSelect(node);
+  }
+
+  _pan(dx, dy) {
+    this.moved = true;
+    this.camera.x += dx / this.camera.zoom;
+    this.camera.y += dy / this.camera.zoom;
+  }
+
+  _zoomAt(clientX, clientY, factor) {
+    this.moved = true;
+    const before = this._clientToWorld(clientX, clientY);
+    this.camera.zoom = clampZoom(this.camera.zoom * factor);
+    const after = this._clientToWorld(clientX, clientY);
+    this.camera.x += after.x - before.x;
+    this.camera.y += after.y - before.y;
   }
 
   zoomBy(factor) {
-    this.camera.zoom = Math.max(0.3, Math.min(2.6, this.camera.zoom * factor));
+    const rect = this.canvas.getBoundingClientRect();
+    this._zoomAt(rect.left + this.width / 2, rect.top + (this.height + this.top) / 2, factor);
     this.render();
   }
 
-  /** Moves the map only when the picked node is off the screen or under the buttons. */
+  /** Moves the map only when the picked item is off the screen or under the buttons. */
   _bringIntoView(node) {
+    if (this.camera.zoom < READABLE) this.camera.zoom = READABLE;
     const z = this.camera.zoom;
     const sx = (node.x + this.camera.x) * z;
     const sy = (node.y + this.camera.y) * z;
-    const pad = 50 * z;
-    if (sx > pad && sx < this.width - pad && sy > TOOLBAR + pad && sy < this.height - pad) return;
-    this.camera.x = this.width * 0.5 / z - node.x;
-    this.camera.y = (this.height + TOOLBAR) * 0.5 / z - node.y;
+    const pad = 80 * z;
+    if (sx < pad || sx > this.width - pad) this.camera.x = this.width / 2 / z - node.x;
+    if (sy < this.top + pad || sy > this.height - pad - 20) this.camera.y = (this.height + this.top) / 2 / z - node.y;
   }
 
-  /** Small screens open close in on the picked node, so its words can be read. Larger ones show the whole map. */
+  /** The whole map when its titles can be read at that size, or when it is very large. Otherwise its top, as wide as the screen. */
   openView() {
-    const node = this.graph.nodeMap.get(this.selectedId);
-    if (this.width >= 640 || !node) { this.fitToView(); return; }
-    const zoom = 0.95;
-    this.camera = { zoom, x: this.width * 0.5 / zoom - node.x, y: (this.height + TOOLBAR) * 0.5 / zoom - node.y };
+    this.moved = false;
+    if (this._fitZoom() >= READABLE || !this.graph.nodes.length || this.laid.nodes.length > MANY) { this.fitToView(); return; }
+    const zoom = Math.max(READABLE, Math.min(1, (this.width - 20) / this.graph.width));
+    this.camera = { zoom, x: Math.max(10 / zoom, (this.width / zoom - this.graph.width) / 2), y: (this.top + 10) / zoom };
     this.render();
+  }
+
+  _fitZoom() {
+    return Math.min(1.3, (this.width - 24) / (this.graph.width || 1), (this.height - this.top - 24) / (this.graph.height || 1));
   }
 
   fitToView() {
-    const nodes = this.graph.nodes;
-    if (!nodes.length) {
-      this.camera = { x: 0, y: 0, zoom: 1 };
-      this.render();
-      return;
-    }
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const n of nodes) {
-      minX = Math.min(minX, n.x - 80);
-      maxX = Math.max(maxX, n.x + 80);
-      minY = Math.min(minY, n.y - 72); // a label can sit above its node
-      maxY = Math.max(maxY, n.y + 78);
-    }
-    const spanX = Math.max(160, maxX - minX);
-    const spanY = Math.max(160, maxY - minY);
-    const zoom = Math.min(1.25, Math.max(0.3, Math.min((this.width - 48) / spanX, (this.height - TOOLBAR - 24) / spanY)));
-    const cx = (minX + maxX) * 0.5;
-    const cy = (minY + maxY) * 0.5;
-    this.camera.zoom = zoom;
-    this.camera.x = this.width * 0.5 / zoom - cx;
-    this.camera.y = (this.height + TOOLBAR) * 0.5 / zoom - cy;
+    const zoom = this.graph.nodes.length ? clampZoom(this._fitZoom()) : 1;
+    this.camera = { zoom, x: this.width / 2 / zoom - this.graph.width / 2, y: (this.height + this.top) / 2 / zoom - this.graph.height / 2 };
     this.render();
-  }
-
-  _screenToWorld(sx, sy) {
-    return {
-      x: sx / this.camera.zoom - this.camera.x,
-      y: sy / this.camera.zoom - this.camera.y,
-    };
   }
 
   _clientToWorld(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    return this._screenToWorld(clientX - rect.left, clientY - rect.top);
+    return { x: (clientX - rect.left) / this.camera.zoom - this.camera.x, y: (clientY - rect.top) / this.camera.zoom - this.camera.y };
   }
 
-  _hitTest(wx, wy) {
-    for (let i = this.graph.nodes.length - 1; i >= 0; i--) {
-      const n = this.graph.nodes[i];
-      if (n.shape === 'rect') {
-        const hw = (n.width || 68) * 0.54;
-        const hh = (n.height || 44) * 0.56;
-        if (Math.abs(wx - n.x) <= hw && Math.abs(wy - n.y) <= hh) return n;
-      } else {
-        if (Math.hypot(wx - n.x, wy - n.y) <= n.radius + 5) return n;
-      }
+  _hitTest(x, y) {
+    const { nodes } = this.graph;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      // The title counts as part of the item
+      if (Math.abs(x - n.x) <= CELL.w / 2 - 6 && y > n.y + n.radius && y < n.y + n.radius + 46) return n;
+      if (n.shape === 'rect' ? Math.abs(x - n.x) <= n.width / 2 + 4 && Math.abs(y - n.y) <= n.height / 2 + 6 : Math.hypot(x - n.x, y - n.y) <= n.radius + 4) return n;
     }
     return null;
   }
 
-  _drawRoundedRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-  }
-
-  _drawHexagon(ctx, cx, cy, r) {
+  _hexagon(ctx, cx, cy, r) {
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
-      const angle = (Math.PI / 3) * i - Math.PI / 6;
-      const px = cx + r * Math.cos(angle);
-      const py = cy + r * Math.sin(angle);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      const a = (Math.PI / 3) * i - Math.PI / 6;
+      ctx[i ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a));
     }
     ctx.closePath();
   }
 
   render() {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const isNight = this._isNight();
-
-    // Background surface
-    ctx.fillStyle = isNight
-      ? (this.mode === 'consumer' ? '#04170d' : '#04170d')
-      : (this.mode === 'consumer' ? '#fef6f9' : '#fef6f9');
+    if (!ctx || !this.sized) return;
+    const night = document.documentElement.classList.contains('is-night');
+    const look = night ? LOOK.night : LOOK.light;
+    const { zoom } = this.camera;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = look.page;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Console mode: crisp theme-aware dot-grid surface
-    if (this.mode === 'console') {
-      const spacing = Math.max(18, 28 * this.camera.zoom);
-      const ox = ((this.camera.x * this.camera.zoom) % spacing + spacing) % spacing;
-      const oy = ((this.camera.y * this.camera.zoom) % spacing + spacing) % spacing;
-      ctx.fillStyle = isNight ? 'rgba(255,255,255,0.11)' : 'rgba(16,52,34,0.10)';
-      for (let x = ox; x < this.width; x += spacing) {
-        for (let y = oy; y < this.height; y += spacing) {
-          ctx.fillRect(x, y, 1.35, 1.35);
-        }
-      }
+    // A faint grid of dots, so moving the map can be seen
+    const gap = 28 * zoom * 2 ** Math.ceil(Math.log2(18 / (28 * zoom)) > 0 ? Math.ceil(Math.log2(18 / (28 * zoom))) : 0);
+    ctx.fillStyle = look.dot;
+    for (let x = ((this.camera.x * zoom) % gap + gap) % gap; x < this.width; x += gap) {
+      for (let y = ((this.camera.y * zoom) % gap + gap) % gap; y < this.height; y += gap) ctx.fillRect(x, y, 1.35, 1.35);
     }
 
-    ctx.save();
-    ctx.scale(this.camera.zoom, this.camera.zoom);
+    ctx.scale(zoom, zoom);
     ctx.translate(this.camera.x, this.camera.y);
+    const seen = { l: -this.camera.x - CELL.w, t: -this.camera.y - CELL.h, r: this.width / zoom - this.camera.x + CELL.w, b: this.height / zoom - this.camera.y + CELL.h };
+    const inView = (n) => n.x > seen.l && n.x < seen.r && n.y > seen.t && n.y < seen.b;
+    /** Text keeps its size on the screen when the map gets smaller, up to the room it has. */
+    const px = (size, most) => Math.min(most, Math.max(size, size / zoom));
 
-    // Consumer mode: soft cluster-colored ambient fields
-    if (this.mode === 'consumer') {
-      const clusterPalette = isNight
-        ? ['rgba(47,134,255,0.11)', 'rgba(115,79,222,0.12)', 'rgba(70,196,126,0.10)', 'rgba(240,178,84,0.10)']
-        : ['rgba(23,92,212,0.065)', 'rgba(115,79,222,0.065)', 'rgba(24,122,68,0.06)', 'rgba(180,105,14,0.06)'];
-      this.graph.clusters.forEach((cluster, idx) => {
-        const members = cluster.memberIds.map((id) => this.graph.nodeMap.get(id)).filter(Boolean);
-        if (!members.length) return;
-        const cx = members.reduce((s, n) => s + n.x, 0) / members.length;
-        const cy = members.reduce((s, n) => s + n.y, 0) / members.length;
-        let maxR = 110;
-        for (const m of members) maxR = Math.max(maxR, Math.hypot(m.x - cx, m.y - cy) + 75);
-        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, maxR);
-        grad.addColorStop(0, clusterPalette[idx % clusterPalette.length]);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.font = '500 11px "Commit Mono", monospace';
-        ctx.fillStyle = isNight ? 'rgba(255,255,255,0.34)' : 'rgba(16,52,34,0.34)';
-        ctx.textAlign = 'center';
-        ctx.fillText(cluster.id, cx, cy - maxR + 24);
-      });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    for (const area of this.graph.clusters) {
+      ctx.fillStyle = look.area;
+      ctx.beginPath();
+      ctx.roundRect(area.x, area.y, area.w, area.h, 20);
+      ctx.fill();
+      if (zoom < 0.45) continue; // from far away the names go on top, below
+      ctx.fillStyle = look.name;
+      ctx.font = `600 ${px(17, 36)}px "Ysabeau", sans-serif`;
+      ctx.fillText(area.id, area.x + INSET.x, area.y + Math.max(31, px(17, 36) + 6), area.w - INSET.x * 2);
     }
 
-    const activeId = this.hoveredId || this.selectedId;
-    const connectedIds = new Set();
-    if (activeId) {
-      connectedIds.add(activeId);
-      for (const e of this.graph.edges) {
-        if (e.source === activeId) connectedIds.add(e.target);
-        if (e.target === activeId) connectedIds.add(e.source);
-      }
-    }
+    const active = this.hoveredId || this.selectedId;
+    const near = new Set([active]);
+    if (active) for (const e of this.graph.edges) { if (e.source === active) near.add(e.target); if (e.target === active) near.add(e.source); }
+    const lit = (id) => (this.found ? this.found.has(id) || id === active : !active || near.has(id));
 
-    // Draw typed curved edges
-    for (const e of this.graph.edges) {
+    const words = [];
+    for (const e of [...this.graph.edges].sort((a, b) => (a.source === active || a.target === active) - (b.source === active || b.target === active))) {
       const s = this.graph.nodeMap.get(e.source);
       const t = this.graph.nodeMap.get(e.target);
-      if (!s || !t) continue;
+      if (!inView(s) && !inView(t)) continue;
       const spec = EDGE_TYPES[e.type] || EDGE_TYPES.references;
-      const isHighlighted = activeId && (e.source === activeId || e.target === activeId);
-      const dim = activeId && !isHighlighted;
-
+      const strong = active && (e.source === active || e.target === active);
       const dx = t.x - s.x;
       const dy = t.y - s.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const nx = -dy / dist;
-      const ny = dx / dist;
-      const curve = Math.min(34, dist * 0.16);
-      const cpx = (s.x + t.x) * 0.5 + nx * curve;
-      const cpy = (s.y + t.y) * 0.5 + ny * curve;
-
-      // Shorten endpoints so arrowheads land cleanly on node rims
-      const startPad = s.radius + 4;
-      const endPad = t.radius + 7;
-      const sx = s.x + (dx / dist) * startPad;
-      const sy = s.y + (dy / dist) * startPad;
-      const tx = t.x - (dx / dist) * endPad;
-      const ty = t.y - (dy / dist) * endPad;
-
-      ctx.save();
-      ctx.globalAlpha = dim ? 0.42 : isHighlighted ? 1 : 0.72;
-      ctx.strokeStyle = isNight ? spec.night : spec.light;
-      ctx.lineWidth = isHighlighted ? 2.1 : e.type === 'references' ? 1.1 : 1.55;
-      if (spec.dashed) ctx.setLineDash([5, 4]);
-
+      const bend = Math.min(38, dist * 0.14);
+      let cx = (s.x + t.x) / 2 - (dy / dist) * bend;
+      let cy = (s.y + t.y) / 2 + (dx / dist) * bend;
+      if (Math.abs(dy) > 70 && Math.abs(dy) < CELL.h * 1.4 && Math.abs(dx) < CELL.w * 0.75) {
+        // One sits right above the other, with its title in between: go around the title
+        const [up, low] = dy > 0 ? [s, t] : [t, s];
+        const across = low.x - up.x;
+        [cx, cy] = Math.abs(across) < 20 ? [up.x + 172, (up.y + low.y) / 2] : [low.x + Math.sign(across) * 16, up.y + 10];
+      }
+      // Both ends stop at the edge of the shape, along the way the curve arrives
+      const rim = (n, gapSize) => {
+        const a = Math.atan2(cy - n.y, cx - n.x);
+        const side = ((a + Math.PI / 6) % (Math.PI / 3) + Math.PI / 3) % (Math.PI / 3) - Math.PI / 6; // angle from the middle of the nearest side
+        const r = n.shape === 'rect' ? Math.min(n.width / 2 / Math.max(0.01, Math.abs(Math.cos(a))), n.height / 2 / Math.max(0.01, Math.abs(Math.sin(a)))) : (n.radius * Math.cos(Math.PI / 6)) / Math.cos(side);
+        return [n.x + Math.cos(a) * (r + gapSize), n.y + Math.sin(a) * (r + gapSize)];
+      };
+      const [sx, sy] = rim(s, 3);
+      const [tx, ty] = rim(t, 6);
+      const color = night ? spec.night : spec.light;
+      ctx.globalAlpha = strong ? 1 : active || this.found ? 0.22 : 0.62;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = strong ? 2.2 : 1.5;
+      ctx.setLineDash(spec.dashed ? [6, 5] : []);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(cpx, cpy, tx, ty);
+      ctx.quadraticCurveTo(cx, cy, tx, ty);
       ctx.stroke();
       ctx.setLineDash([]);
-
       if (spec.arrow) {
-        const ang = Math.atan2(ty - cpy, tx - cpx);
-        const len = 7.5;
-        ctx.fillStyle = isNight ? spec.night : spec.light;
+        const a = Math.atan2(ty - cy, tx - cx);
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(tx, ty);
-        ctx.lineTo(tx - len * Math.cos(ang - 0.42), ty - len * Math.sin(ang - 0.42));
-        ctx.lineTo(tx - len * Math.cos(ang + 0.42), ty - len * Math.sin(ang + 0.42));
-        ctx.closePath();
+        ctx.lineTo(tx - 9 * Math.cos(a - 0.42), ty - 9 * Math.sin(a - 0.42));
+        ctx.lineTo(tx - 9 * Math.cos(a + 0.42), ty - 9 * Math.sin(a + 0.42));
         ctx.fill();
       }
-
-      // Edge label on hover/selection, when there is room between the two nodes
-      if (isHighlighted && dist > 190) {
-        const lx = 0.25 * sx + 0.5 * cpx + 0.25 * tx;
-        const ly = 0.25 * sy + 0.5 * cpy + 0.25 * ty;
-        ctx.font = '600 9.5px "Commit Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = isNight ? spec.night : spec.light;
-        ctx.fillText(EDGE_WORDS[e.type] || e.type, lx, ly - 7);
-      }
-      ctx.restore();
+      if (strong && zoom > 0.5) words.push({ text: EDGE_WORDS[e.type], color, long: Math.hypot(tx - sx, ty - sy), at: (k) => [(1 - k) ** 2 * sx + 2 * k * (1 - k) * cx + k * k * tx, (1 - k) ** 2 * sy + 2 * k * (1 - k) * cy + k * k * ty] });
     }
 
-    // Draw nodes: Documents (rounded rectangles) & Memories (hexagons)
+    ctx.textAlign = 'center';
     for (const n of this.graph.nodes) {
-      const isSelected = n.id === this.selectedId;
-      const isHovered = n.id === this.hoveredId;
-      const dim = activeId && !connectedIds.has(n.id);
-
-      ctx.save();
-      let alpha = dim ? 0.74 : 1;
-      if (n.superseded) alpha *= 0.54;
-      if (n.forgotten) alpha *= 0.35;
-      ctx.globalAlpha = alpha;
-
-      if (n.shape === 'rect') {
-        const w = n.width || 68;
-        const h = n.height || 44;
-        const x = n.x - w / 2;
-        const y = n.y - h / 2;
-
-        // Stacked document card backplate
-        ctx.fillStyle = isNight ? '#092417' : '#fce1ec';
-        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.16)' : 'rgba(16,52,34,0.12)';
-        ctx.lineWidth = 1;
-        this._drawRoundedRect(ctx, x + 4, y - 4, w, h, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        // Foreground document rectangle
-        ctx.fillStyle = isNight ? '#113323' : '#ffffff';
-        ctx.strokeStyle = isSelected || isHovered
-          ? (isNight ? '#ff9fd2' : '#b8126f')
-          : (isNight ? 'rgba(255,255,255,0.28)' : 'rgba(16,52,34,0.22)');
-        ctx.lineWidth = isSelected ? 2.4 : 1.4;
-        this._drawRoundedRect(ctx, x, y, w, h, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        // Crisp mini document lines inside rectangle
-        ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.45)' : 'rgba(16,52,34,0.35)';
-        ctx.lineWidth = 1.5;
+      if (!inView(n)) continue;
+      const picked = n.id === this.selectedId;
+      const hover = n.id === this.hoveredId;
+      const fade = (lit(n.id) ? 1 : 0.55) * (n.superseded || n.forgotten ? 0.72 : 1);
+      ctx.globalAlpha = fade;
+      const cls = MEMORY_CLASSES[n.memoryClass] || MEMORY_CLASSES.fact;
+      if (picked || hover) {
+        ctx.fillStyle = look.halo;
         ctx.beginPath();
-        ctx.moveTo(x + 11, y + 18);
-        ctx.lineTo(x + w - 16, y + 18);
-        ctx.moveTo(x + 11, y + 28);
-        ctx.lineTo(x + w - 11, y + 28);
-        ctx.moveTo(x + 11, y + 38);
-        ctx.lineTo(x + w - 24, y + 38);
+        ctx.arc(n.x, n.y, n.radius + 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (n.shape === 'rect') {
+        const x = n.x - n.width / 2;
+        const y = n.y - n.height / 2;
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = look.edge;
+        ctx.fillStyle = look.back;
+        ctx.beginPath(); ctx.roundRect(x + 5, y - 5, n.width, n.height, 9); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = look.card;
+        ctx.strokeStyle = picked || hover ? look.pick : look.edge;
+        ctx.lineWidth = picked ? 2.8 : 1.4;
+        ctx.beginPath(); ctx.roundRect(x, y, n.width, n.height, 9); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = look.lines;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        [20, 33, 46].forEach((at, i) => { ctx.moveTo(x + 14, y + at); ctx.lineTo(x + n.width - [20, 14, 34][i], y + at); });
         ctx.stroke();
       } else {
-        const cls = MEMORY_CLASSES[n.memoryClass] || MEMORY_CLASSES.fact;
-        const stroke = isNight ? cls.night : cls.light;
-        const fill = isNight ? cls.tintNight : cls.tintLight;
-
-        if (isSelected || isHovered) {
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.radius + 9, 0, Math.PI * 2);
-          ctx.fillStyle = isNight ? 'rgba(255,159,210,0.16)' : 'rgba(184,18,111,0.10)';
+        const color = night ? cls.night : cls.light;
+        this._hexagon(ctx, n.x, n.y, n.radius);
+        if (zoom < 0.5) {
+          // Too small for an outline and a word, so the colour of its kind fills it
+          ctx.globalAlpha = lit(n.id) ? 0.85 : 0.2;
+          ctx.fillStyle = color;
           ctx.fill();
+          continue;
         }
-
-        this._drawHexagon(ctx, n.x, n.y, n.radius);
-        ctx.fillStyle = fill;
+        ctx.fillStyle = look.page;
         ctx.fill();
-        // A wash of the class colour, stronger on the one you picked
-        ctx.save();
-        ctx.globalAlpha = alpha * (isSelected ? 0.34 : 0.14);
-        ctx.fillStyle = stroke;
+        ctx.fillStyle = night ? cls.tintNight : cls.tintLight;
         ctx.fill();
-        ctx.restore();
-        ctx.lineWidth = isSelected ? 2.6 : 1.6;
-        if (n.superseded) ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = stroke;
+        ctx.lineWidth = picked ? 3.2 : 1.8;
+        ctx.setLineDash(n.superseded || n.forgotten ? [5, 4] : []);
+        ctx.strokeStyle = color;
         ctx.stroke();
         ctx.setLineDash([]);
-
-        // What kind of memory it is, in full
-        ctx.font = '600 13px "Ysabeau", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = isNight ? stroke : cls.light;
-        ctx.fillText(cls.label, n.x, n.y);
+        // What kind it is, in full, as long as it can be read
+        if (zoom > 0.6) {
+          ctx.font = `640 ${px(14.5, 16)}px "Ysabeau", sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = color;
+          ctx.fillText(cls.label, n.x, n.y, n.radius * 1.62);
+        }
       }
-
-      ctx.restore();
     }
 
-    this._drawTitles(ctx, isNight, activeId, connectedIds);
-    ctx.restore();
-  }
+    if (zoom < 0.45) {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (const area of this.graph.clusters) {
+        const size = Math.min(17 / zoom, area.w / Math.max(3, area.id.length) * 1.6);
+        ctx.font = `640 ${size}px "Ysabeau", sans-serif`;
+        const w = Math.min(area.w, ctx.measureText(area.id).width + size);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = look.page;
+        ctx.beginPath(); ctx.roundRect(area.x + size * 0.3, area.y + size * 0.3, w, size * 1.5, size * 0.4); ctx.fill();
+        ctx.fillStyle = look.ink;
+        ctx.fillText(area.id, area.x + size * 0.8, area.y + size * 1.08, w - size);
+      }
+      ctx.textAlign = 'center';
+    }
 
-  /** Titles go on last, the picked one first: below the shape, or above or beside it when there is no room, and left out if nothing fits. */
-  _drawTitles(ctx, isNight, activeId, connectedIds) {
-    const rank = (n) => (n.id === this.selectedId ? 0 : n.id === this.hoveredId ? 1 : activeId && connectedIds.has(n.id) ? 2 : n.superseded ? 4 : 3);
-    const shape = (n) => ({ l: n.x - (n.width || n.radius * 2) / 2, r: n.x + (n.width || n.radius * 2) / 2, t: n.y - (n.height ? n.height / 2 : n.radius), b: n.y + (n.height ? n.height / 2 : n.radius), id: n.id });
-    const taken = this.graph.nodes.map(shape);
-    // Keep titles readable when the whole map is zoomed out: fewer of them, larger
-    const size = Math.max(12, Math.min(22, 10 / this.camera.zoom));
-    const line = size * 1.17;
-    ctx.save();
-    ctx.textAlign = 'center';
+    // Titles. When the map is far away only the picked and found ones stay, and they get larger.
+    const taken = [];
+    const clear = (box) => !taken.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+    const far = zoom < 0.5;
+    const order = far ? this.graph.nodes.filter((n) => n.id === active || this.found?.has(n.id)).sort((a, b) => (b.id === active) - (a.id === active)) : this.graph.nodes;
     ctx.textBaseline = 'top';
-    for (const n of [...this.graph.nodes].sort((a, b) => rank(a) - rank(b))) {
-      const picked = n.id === this.selectedId;
-      ctx.font = `${picked ? 680 : 600} ${size + 1.5}px "Ysabeau", sans-serif`;
-      const rows = twoLines(n.title, 22);
-      const half = Math.max(...rows.map((t) => ctx.measureText(t).width)) / 2 + 4;
-      const at = (top, x = n.x) => ({ x, l: x - half, r: x + half, t: top - 2, b: top + rows.length * line });
-      const free = (box) => !taken.some((o) => o.id !== n.id && box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
-      const mid = n.y - (rows.length * line) / 2;
-      const spots = [at(shape(n).b + 8), at(shape(n).t - 10 - rows.length * line), at(mid, shape(n).r + half + 4), at(mid, shape(n).l - half - 4)];
-      const box = spots.find(free) || (rank(n) < 2 ? spots[0] : null);
-      if (!box) continue;
-      const top = box.t + 2;
+    for (const n of order) {
+      if (!inView(n)) continue;
+      const size = far ? 16 / zoom : px(16, 21);
+      ctx.font = `${n.id === this.selectedId ? 700 : 600} ${size}px "Ysabeau", sans-serif`;
+      const rows = twoLines(n.title, (text) => ctx.measureText(text).width <= (far ? size * 11 : CELL.w - 12));
+      const rim = n.y + (n.height ? n.height / 2 : n.radius);
+      const top = rim + (n.height ? 10 : 7);
+      const line = size * 1.14;
+      const half = Math.max(...rows.map((text) => ctx.measureText(text).width)) / 2 + 4;
+      const box = { l: n.x - half, r: n.x + half, t: rim + 2, b: top + rows.length * line };
+      if (far && !clear(box)) continue;
       taken.push(box);
-      ctx.globalAlpha = n.superseded || n.forgotten ? 0.6 : activeId && !connectedIds.has(n.id) ? 0.78 : 1;
-      ctx.fillStyle = isNight ? '#f7e6ec' : '#062919';
-      // A thin edge in the page colour keeps a line that runs behind the words from cutting through them
-      ctx.strokeStyle = isNight ? '#04170d' : '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.lineJoin = 'round';
-      rows.forEach((t, i) => { ctx.strokeText(t, box.x, top + i * line); ctx.fillText(t, box.x, top + i * line); });
+      // A plate in the area's colour hides a line that runs behind the words
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = look.area;
+      rows.forEach((text, i) => { const w = ctx.measureText(text).width + 8; const y = i || n.id === active ? top + i * line - 2 : box.t; ctx.fillRect(n.x - w / 2, y, w, top + (i + 1) * line - y); });
+      ctx.globalAlpha = lit(n.id) ? 1 : 0.62;
+      ctx.fillStyle = look.ink;
+      rows.forEach((text, i) => ctx.fillText(text, n.x, top + i * line));
     }
-    ctx.restore();
+
+    // What the picked item's links say, where there is room for it
+    ctx.globalAlpha = 1;
+    ctx.textBaseline = 'middle';
+    const size = px(15, 20);
+    ctx.font = `640 ${size}px "Ysabeau", sans-serif`;
+    for (const n of this.graph.nodes) taken.push({ l: n.x - n.radius, r: n.x + n.radius, t: n.y - (n.height ? n.height / 2 + 6 : n.radius), b: n.y + (n.height ? n.height / 2 : n.radius) });
+    for (const word of words) {
+      const half = ctx.measureText(word.text).width / 2 + 5;
+      if (word.long < half * 2 + 40) continue; // the link itself has to stay visible
+      for (const k of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+        const [x, y] = word.at(k);
+        const box = { l: x - half, r: x + half, t: y - size * 0.7, b: y + size * 0.7 };
+        if (!clear(box)) continue;
+        taken.push(box);
+        ctx.fillStyle = look.area;
+        ctx.beginPath(); ctx.roundRect(box.l, box.t, half * 2, box.b - box.t, 6); ctx.fill();
+        ctx.fillStyle = word.color;
+        ctx.fillText(word.text, x, y);
+        break;
+      }
+    }
   }
 
   destroy() {
-    this.canvas.removeEventListener('pointerdown', this._onPointerDown);
-    this.canvas.removeEventListener('pointermove', this._onPointerMove);
-    this.canvas.removeEventListener('pointerup', this._onPointerUp);
-    this.canvas.removeEventListener('wheel', this._onWheel);
-    this.canvas.removeEventListener('keydown', this._onKeyDown);
-    this._mo?.disconnect();
-    this._ro?.disconnect();
+    for (const [name, run] of Object.entries(this._events)) this.canvas.removeEventListener(name, run);
+    this._mo.disconnect();
+    this._ro.disconnect();
   }
 }

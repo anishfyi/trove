@@ -84,3 +84,24 @@ test('getNodeLineage returns parents, children, siblings, and supersession revis
     'revision chain should order HEAD -> previous'
   );
 });
+
+test('Every title has its own room, areas stay apart, and a large map is quick to lay out', () => {
+  const many = (count, areas) => ({
+    documents: [],
+    memories: Array.from({ length: count }, (_, i) => ({ id: `m${i}`, title: `Memory ${i}`, content: 'x', memoryClass: 'fact', namespace: `area-${i % areas}`, status: 'active' })),
+    edges: Array.from({ length: count - 1 }, (_, i) => ({ id: `e${i}`, source: `m${i}`, target: `m${(i * 7) % count}`, type: 'extends' })),
+  });
+  for (const [count, areas, maxWidth] of [[1, 1, Infinity], [2, 2, 300], [16, 4, 474], [40, 3, 1300], [900, 6, Infinity]]) {
+    const start = performance.now();
+    const map = layoutMemoryGraph(buildMemoryGraph(many(count, areas)), { width: 1000, height: 700, maxWidth });
+    assert.ok(performance.now() - start < 2500, `${count} items took too long`);
+    assert.ok(map.width <= maxWidth + 0.5, `${count} items are wider than ${maxWidth}`);
+    const spots = new Set(map.nodes.map((n) => `${Math.round(n.x)},${Math.round(n.y)}`));
+    assert.equal(spots.size, count, 'no two share a place');
+    for (const a of map.nodes) {
+      const box = map.clusters.find((c) => c.id === a.namespace);
+      assert.ok(a.x - 80 > box.x && a.x + 80 < box.x + box.w && a.y - 50 > box.y && a.y + 96 < box.y + box.h, 'an item and its title stay inside their area');
+      if (count < 100) for (const b of map.nodes) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 170 || Math.abs(a.y - b.y) >= 150, 'titles never touch');
+    }
+  }
+});

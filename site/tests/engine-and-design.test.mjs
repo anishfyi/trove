@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { TroveHQClient } from '../assets/js/trove-engine-client.js';
+import { extractFactsFromText, shorten, TroveHQClient } from '../assets/js/trove-engine-client.js';
+import { LiveTrove, SampleTrove } from '../assets/js/trove-sources.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
@@ -201,4 +202,93 @@ test('The project area list holds only areas that have something in them', () =>
 
   client.ingestAndDream({ title: 'Note', content: 'Decision: we keep backups for thirty days.', namespace: 'ops' });
   assert.ok(client.getNamespaces().includes('ops'), 'an area appears with its first note');
+});
+
+/** Answers like a running Trove, from the shapes `trove serve` really sends. */
+function pretendServer(calls, over = {}) {
+  const node = (id, more = {}) => ({ id, namespace: 'ops', class: 'decision', title: `title of ${id}`, content: `content of ${id}`, statement: '', reason: '', status: 'active', is_latest: true, is_inferred: false, is_forgotten: false, confidence: 0.9, tags: [], source_title: '', version: 1, created_at: '2026-12-01T00:00:00Z', ...more });
+  const routes = {
+    '/api/health': { status: 'ok', counts: { memories: 5 } },
+    '/api/v1/namespaces': { namespaces: [{ id: 'ops' }, { id: 'default' }] },
+    '/api/v1/ns/default/graph': { nodes: [], edges: [] },
+    '/api/v1/ns/default/sync?since_seq=0': { entries: [] },
+    '/api/v1/ns/ops/graph': {
+      nodes: [node('new', { source_title: 'Kickoff', version: 1 }), node('old', { status: 'superseded', is_latest: false, version: 2 }), node('gone', { is_forgotten: true, is_latest: false }), node('guess', { is_inferred: true, status: 'proposed' }), node('kept', { is_inferred: true, status: 'accepted' }), node('from-two')],
+      edges: [{ id: 'e1', from_id: 'new', to_id: 'old', kind: 'updates' }, { id: 'e2', from_id: 'from-two', to_id: 'new', kind: 'derives' }, { id: 'e3', from_id: 'guess', to_id: 'new', kind: 'derives' }],
+    },
+    '/api/v1/ns/ops/sync?since_seq=0': { entries: [{ entity_type: 'memory', entity_id: 'new', payload_json: {} }, { entity_type: 'document', entity_id: 'd1', payload_json: { id: 'd1', namespace: 'ops', title: 'Kickoff', content: 'text', source_type: 'notes', created_at: '2026-12-01T00:00:00Z' } }] },
+    ...over,
+  };
+  return async (url, init = {}) => {
+    const path = url.replace('http://127.0.0.1:7370', '');
+    calls.push({ path, method: init.method, headers: init.headers, body: init.body && JSON.parse(init.body) });
+    const found = routes[path];
+    const status = found?.status_code ?? (found ? 200 : 404);
+    return { ok: status < 300, status, json: async () => found ?? { error: { code: 'not_found', message: 'not found' } } };
+  };
+}
+
+test('A running Trove is shown as it is, and nothing of it is kept in the browser', async () => {
+  const calls = [];
+  const trove = await new LiveTrove('http://127.0.0.1:7370', { token: 'abc', fetchImpl: pretendServer(calls) }).connect();
+  const { memories, documents, edges, pendingDerivations } = trove.snapshot();
+  assert.ok(calls.every((c) => c.method === 'GET' && c.headers.Authorization === 'Bearer abc'), 'opening it only reads');
+  assert.deepEqual(Object.fromEntries(memories.map((m) => [m.id, m.status])), { new: 'active', old: 'superseded', gone: 'forgotten', kept: 'active', 'from-two': 'active' });
+  assert.deepEqual(pendingDerivations.map((d) => d.id), ['guess'], 'a conclusion nobody has kept yet waits for a yes');
+  assert.deepEqual(documents.map((d) => d.title), ['Kickoff']);
+  const link = (type) => edges.filter((e) => e.type === type).map((e) => `${e.source} > ${e.target}`);
+  assert.deepEqual(link('updates'), ['new > old']);
+  assert.deepEqual(link('derives'), ['new > from-two'], 'the arrow goes from the source to what follows from it');
+  assert.deepEqual(link('references'), ['d1 > new'], 'a memory is linked to the notes it came from');
+  assert.equal(memories.find((m) => m.id === 'new').title, 'Title of new');
+  assert.deepEqual(trove.areas(), ['ops'], 'an empty area is left off the list');
+  assert.deepEqual(trove.history('old').map((m) => m.id), ['new', 'old']);
+  assert.equal(trove.client.storage, null);
+});
+
+test('Changes go to the running Trove, and its refusals come back in plain words', async () => {
+  const calls = [];
+  const secret = { status_code: 400, error: { code: 'possible_secret', message: 'possible secret found in content, line 3 (GitHub access token); remove it' } };
+  const trove = await new LiveTrove('http://127.0.0.1:7370', { fetchImpl: pretendServer(calls, {
+    '/api/v1/ns/ops/memories/new/supersede': { replacement: { id: 'newer', title: 'x', content: 'y', namespace: 'ops', is_latest: true } },
+    '/api/v1/ns/ops/memories/new/forget': {},
+    '/api/v1/ns/ops/memories/guess/review': {},
+    '/api/v1/ns/ops/documents': secret,
+  }) }).connect();
+  const sent = () => calls.filter((c) => c.method === 'POST').at(-1);
+  await trove.replace('new', { title: 'T', content: 'C', reason: 'R' });
+  assert.deepEqual(sent().body, { expected_version: 1, replacement: { title: 'T', content: 'C', reason: 'R', class: 'decision', tags: [] } });
+  await trove.forget('new');
+  assert.equal(sent().path, '/api/v1/ns/ops/memories/new/forget');
+  await trove.drop('guess');
+  assert.deepEqual(sent().body, { action: 'decline' });
+  await assert.rejects(trove.add({ title: 'T', area: 'ops', text: 'secret' }), { message: 'Not saved. Line 3 looks like it holds a secret (GitHub access token). Take it out and try again.' });
+  const gone = new LiveTrove('http://127.0.0.1:7370', { fetchImpl: async () => { throw new TypeError('fetch failed'); } });
+  await assert.rejects(gone.connect(), { status: 0, message: 'Trove didn’t answer. Is it still running?' });
+  const other = new LiveTrove('http://127.0.0.1:7370', { fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ hello: 1 }) }) });
+  await assert.rejects(other.connect(), { status: 404 });
+});
+
+test('The profile shows each memory once', async () => {
+  const p = await new SampleTrove(new TroveHQClient({ storage: makeMemoryStorage() })).profile('all');
+  const ids = [...p.always, ...p.now, ...p.groups.flatMap((g) => g.items)].map((m) => m.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(ids.length, 11, 'and leaves none of the 11 in use out');
+});
+
+test('A question with no answer gets nothing, and notes are split line by line', () => {
+  const client = new TroveHQClient({ storage: makeMemoryStorage() });
+  assert.equal(client.search({ query: 'pizza recipe' }).hits.length, 0);
+  assert.equal(client.search({ query: 'why did we choose sqlite' }).hits[0].id, 'mem-sqlite-v2');
+  const facts = extractFactsFromText('Decision: we moved the store to SQLite.\nGotcha: phones with a wrong clock get signed out.');
+  assert.deepEqual(facts.map((f) => [f.memoryClass, f.title]), [['decision', 'We moved the store to SQLite'], ['gotcha', 'Phones with a wrong clock get signed out']]);
+  assert.equal(extractFactsFromText('Gotcha: phones with a wrong clock get signed out. It takes 12 hours.\nWe always log it. Prefer short codes over long ones.').length, 3, 'a line that names its kind stays whole');
+  assert.equal(shorten('one two three four', 11), 'one two…');
+});
+
+test('Only an address on this computer is ever contacted, and only when asked', () => {
+  const studio = fs.readFileSync(path.join(SITE_ROOT, 'assets/js/studio.js'), 'utf8');
+  const engine = fs.readFileSync(path.join(SITE_ROOT, 'assets/js/trove-engine-client.js'), 'utf8');
+  assert.ok(!engine.includes('fetch('), 'the sample engine never goes online');
+  assert.match(studio, /own && location\.origin, last/, 'without being asked, only its own server or the one opened last time');
 });
