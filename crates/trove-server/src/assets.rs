@@ -47,6 +47,10 @@ const EMBEDDED: &[(&str, &[u8])] = &[
         include_bytes!("../../../site/assets/js/studio.js"),
     ),
     (
+        "assets/js/trove-sources.js",
+        include_bytes!("../../../site/assets/js/trove-sources.js"),
+    ),
+    (
         "assets/js/memory-graph.js",
         include_bytes!("../../../site/assets/js/memory-graph.js"),
     ),

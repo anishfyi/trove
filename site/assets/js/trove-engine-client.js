@@ -1,13 +1,13 @@
 /**
- * Trove HQ — Dual-Mode Memory Engine Client
- * Automatically detects local trove-server (same-origin or 127.0.0.1:7370/api/health).
- * Falls back to a rich, deterministic in-browser memory engine with real BM25,
- * char-trigram cosine similarity, graph centrality, Reciprocal Rank Fusion (RRF),
- * budgeted context packing, dreaming extraction, atomic supersession, and
- * always-on profile synthesis.
+ * The Studio's engine for sample data: a full memory store that lives in the browser.
+ * Search uses real BM25, trigram similarity, links and freshness, joined by rank, and
+ * packs the answer to a limit. `trove-sources.js` puts it, or a running Trove, behind one set of calls.
  */
 
 const STORAGE_KEY = 'trove_hq_studio_state_v1';
+
+/** How alike two texts must be spelled to count as related when they share no word. */
+const CLOSE = 0.16;
 
 export function tokenize(text) {
   return String(text || '')
@@ -76,43 +76,52 @@ export function rrfFuse(rankMaps, k = 36) {
   return totals;
 }
 
+/** Words that carry no meaning in a question. */
+const FILLER = new Set('a an and are as at be but by did do does for from had has have how in is it its of on or our so that the their this to use was we were what when where which who why will with you your'.split(' '));
+
+/** `text` cut between words to about `max` characters. */
+export function shorten(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max * 0.6)).replace(/[\s,.;:(]+$/, '')}…`;
+}
+
+const NAMED = { decision: 'decision', fact: 'fact', convention: 'convention', rule: 'convention', preference: 'preference', gotcha: 'gotcha', warning: 'gotcha', episode: 'episode', event: 'episode', reference: 'reference' };
+const KIND_FIRST = new RegExp(`^[-*•>\\d.)\\s]*(${Object.keys(NAMED).join('|')})\\s*:`, 'i');
+const NEXT_NOTE = new RegExp(`\\n+|(?<=[.!?])\\s+(?=(?:${Object.keys(NAMED).join('|')})\\s*:)`, 'i');
+const SOUNDS_LIKE = [
+  ['gotcha', /\b(gotcha|bug|pitfall|caveat|careful|watch out|fails when|breaks|broken)\b/],
+  ['decision', /\b(decided|decision|chose|migrated|switched|moved to|adopt(ed)?)\b/],
+  ['preference', /\b(prefer|like to|rather than|style|tone)\b/],
+  ['convention', /\b(convention|naming|standard|must|always|never|rule|enforce)\b/],
+  ['episode', /\b(today|yesterday|sprint|incident|deployed|shipped|released|meeting)\b/],
+];
+
 /**
- * Deterministic fact/decision/preference/gotcha extractor for Dreaming Studio.
+ * Splits notes into separate memories. A line that opens with its kind ("Decision: ...") is
+ * one memory, filed as that. In other lines each sentence is one, and its wording decides.
  */
 export function extractFactsFromText(text, namespace = 'core') {
-  const rawSentences = String(text || '')
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.replace(/^[-*•>\d.)\s]+/, '').trim())
-    .filter((s) => s.length >= 16);
-
-  const extracted = [];
-  for (let i = 0; i < Math.min(rawSentences.length, 8); i++) {
-    const line = rawSentences[i];
-    const lower = line.toLowerCase();
-    let memoryClass = 'fact';
-    if (/\b(prefer|always use|never use|like to|style|tone|format)\b/.test(lower)) {
-      memoryClass = 'preference';
-    } else if (/\b(decided|decision|chose|migrated|switched|adopt|architecture|adr)\b/.test(lower)) {
-      memoryClass = 'decision';
-    } else if (/\b(convention|naming|standard|must|rule|enforce|lint)\b/.test(lower)) {
-      memoryClass = 'convention';
-    } else if (/\b(gotcha|bug|pitfall|caveat|careful|watch out|fails when|broken)\b/.test(lower)) {
-      memoryClass = 'gotcha';
-    } else if (/\b(today|yesterday|sprint|incident|deployed|meeting|session)\b/.test(lower)) {
-      memoryClass = 'episode';
-    }
-
-    const title = line.length > 48 ? `${line.slice(0, 45).trim()}…` : line;
-    extracted.push({
-      memoryClass,
-      title,
-      content: line,
-      namespace,
-      confidence: Number((0.82 + ((i * 7) % 15) / 100).toFixed(2)),
-      tags: Array.from(new Set(tokenize(line).filter((w) => w.length >= 4))).slice(0, 4),
+  return String(text || '')
+    .split(NEXT_NOTE)
+    .flatMap((line) => (KIND_FIRST.test(line) ? line : line.split(/(?<=[.!?])\s+/)))
+    .map((line) => line.replace(/^[-*•>\d.)\s]+/, '').trim())
+    .filter((line) => line.length >= 12)
+    .slice(0, 40)
+    .map((line, i) => {
+      const [, word] = /^([a-z]+)\s*:\s*\S/i.exec(line) || [];
+      const named = NAMED[word?.toLowerCase()];
+      const said = named ? line.slice(line.indexOf(':') + 1).trim() : line;
+      const content = said.charAt(0).toUpperCase() + said.slice(1);
+      return {
+        memoryClass: named || SOUNDS_LIKE.find(([, re]) => re.test(line.toLowerCase()))?.[0] || 'fact',
+        title: shorten(content.replace(/\.$/, ''), 80),
+        content,
+        namespace,
+        confidence: Number((0.82 + ((i * 7) % 15) / 100).toFixed(2)),
+        tags: Array.from(new Set(tokenize(content).filter((w) => w.length >= 5 && !FILLER.has(w)))).slice(0, 4),
+      };
     });
-  }
-  return extracted;
 }
 
 export const DEFAULT_SEED_DATA = {
@@ -318,19 +327,19 @@ export const DEFAULT_SEED_DATA = {
   pendingDerivations: [
     {
       id: 'drv-1',
-      title: 'Auto-trigger Dreaming on git merge commits',
+      title: 'Refresh the summaries after every merge',
       memoryClass: 'decision',
       namespace: 'engine',
-      rationale: 'Derived from ADR-014 + Progressive Budget Packing: running dreaming incrementally post-merge keeps architectural summaries fresh without blocking interactive agent queries.',
+      rationale: 'Indexing is cheap and summaries go into every answer, so running both after a merge keeps them true without slowing anyone down.',
       sourceIds: ['mem-sqlite-v2', 'mem-budget-pack'],
       confidence: 0.89,
     },
     {
       id: 'drv-2',
-      title: 'Default hybrid interleave for why-queries',
+      title: 'Mix the layers when someone asks why',
       memoryClass: 'convention',
       namespace: 'research',
-      rationale: 'Derived from Eval Baseline Gotcha + Hybrid RRF: switching why-intent queries from level-major to RRF interleave prevents L5 historical decisions from being buried past rank 12.',
+      rationale: 'Sorting by layer pushed old decisions to rank 12 and below. Mixing the layers brings them back when the question starts with why.',
       sourceIds: ['mem-gotcha-level-major', 'mem-rrf-fusion'],
       confidence: 0.93,
     },
@@ -343,9 +352,7 @@ function clone(obj) {
 
 export class TroveHQClient {
   constructor(options = {}) {
-    this.storage = options.storage ?? (typeof globalThis !== 'undefined' && 'localStorage' in globalThis ? globalThis.localStorage : null);
-    this.mode = 'browser'; // 'live' | 'browser'
-    this.endpoint = null;
+    this.storage = 'storage' in options ? options.storage : (typeof globalThis !== 'undefined' && 'localStorage' in globalThis ? globalThis.localStorage : null);
     this.state = this._loadInitialState(options.seedData || DEFAULT_SEED_DATA);
   }
 
@@ -384,50 +391,6 @@ export class TroveHQClient {
     }
   }
 
-  /**
-   * Checks same-origin /api/health (when embedded in trove-server) and local 127.0.0.1:7370.
-   */
-  async detectLiveServer(fetchImpl = globalThis.fetch) {
-    if (typeof fetchImpl !== 'function') {
-      this.mode = 'browser';
-      this.endpoint = null;
-      return { mode: this.mode, endpoint: null };
-    }
-
-    const candidates = [];
-    if (typeof window !== 'undefined' && window.location?.origin && window.location.origin.startsWith('http')) {
-      candidates.push(window.location.origin);
-    }
-    candidates.push('http://127.0.0.1:7370');
-
-    for (const base of Array.from(new Set(candidates))) {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 850);
-        const res = await fetchImpl(`${base}/api/health`, {
-          method: 'GET',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const ct = res.headers?.get?.('content-type') || '';
-          if (ct.includes('json')) {
-            this.mode = 'live';
-            this.endpoint = base;
-            return { mode: 'live', endpoint: base };
-          }
-        }
-      } catch {
-        // Try next candidate
-      }
-    }
-
-    this.mode = 'browser';
-    this.endpoint = null;
-    return { mode: 'browser', endpoint: null };
-  }
-
   getSnapshot() {
     return clone(this.state);
   }
@@ -444,7 +407,9 @@ export class TroveHQClient {
    */
   search({ query = '', mode = 'hybrid', budget = 4000, namespace = 'all', includeSuperseded = false } = {}) {
     const q = String(query || '').trim();
-    const qTokens = tokenize(q);
+    const words = tokenize(q);
+    const meant = words.filter((w) => !FILLER.has(w));
+    const qTokens = meant.length ? meant : words;
 
     // Build searchable items based on mode
     const items = [];
@@ -519,15 +484,19 @@ export class TroveHQClient {
     const maxT = Math.max(...times);
     const spanT = Math.max(1, maxT - minT);
 
-    const rawScores = items.map((it, idx) => {
+    const scored = items.map((it, idx) => {
       const bm25 = qTokens.length
         ? bm25Score(qTokens, tokenized.get(it.id), docFreqs, items.length, avgDocLen)
         : 0.25;
-      const vector = q ? trigramCosine(q, it.text) : 0.25;
+      const vector = q ? trigramCosine(qTokens.join(' '), it.text) : 0.25;
       const graph = (degree.get(it.id) || 0) / maxDeg;
       const recency = (times[idx] - minT) / spanT;
       return { item: it, bm25, vector, graph, recency };
     });
+
+    // Without a shared word or a close spelling, an item isn't an answer
+    const rawScores = q ? scored.filter((s) => s.bm25 > 0 || s.vector >= CLOSE) : scored;
+    if (!rawScores.length) return { query: q, mode, budget, hits: [], packedText: '', usedChars: 0, droppedCount: 0 };
 
     const maxBm25 = Math.max(0.0001, ...rawScores.map((s) => s.bm25));
     const maxVec = Math.max(0.0001, ...rawScores.map((s) => s.vector));
@@ -580,7 +549,8 @@ export class TroveHQClient {
     const charBudget = Math.max(256, Number(budget) || 4000);
 
     for (const hit of ranked) {
-      const block = `[${hit.kind === 'document' ? 'DOC' : hit.memoryClass.toUpperCase()} | ${hit.namespace} | rrf=${hit.scores.rrf}] ${hit.title}\n${hit.content}`;
+      // The same layout `trove serve` gives an agent
+      const block = `[${hit.kind === 'document' ? 'document' : hit.memoryClass}] ${hit.title} (${hit.id})\n${hit.content}`;
       if (usedChars + block.length + 2 <= charBudget) {
         packedBlocks.push(block);
         usedChars += block.length + 2;
@@ -619,7 +589,7 @@ export class TroveHQClient {
     const docId = `doc-${suffix}`;
     const doc = {
       id: docId,
-      title: title.trim() || `Captured ${sourceType} (${now.slice(0, 10)})`,
+      title: title.trim() || `Notes from ${now.slice(0, 10)}`,
       namespace,
       sourceType,
       createdAt: now,
@@ -695,11 +665,11 @@ export class TroveHQClient {
     if (createdMemories.length >= 2) {
       proposal = {
         id: `drv-${suffix}`,
-        title: `Synthesized pattern: ${doc.title.slice(0, 34)}`,
-        memoryClass: 'decision',
+        title: `${shorten(doc.title, 48)}, in short`,
+        memoryClass: 'reference',
         namespace,
-        rationale: `Dreaming synthesized ${createdMemories.length} atomic memories from "${doc.title}" into a durable cross-session operating rule.`,
-        sourceIds: createdMemories.slice(0, 2).map((m) => m.id),
+        rationale: createdMemories.map((m) => m.content.replace(/[.!?]?$/, '.')).join(' '),
+        sourceIds: createdMemories.map((m) => m.id),
         confidence: 0.91,
       };
       this.state.pendingDerivations.unshift(proposal);
@@ -850,6 +820,7 @@ export class TroveHQClient {
       preferences: active.filter((m) => m.memoryClass === 'preference'),
       decisions: active.filter((m) => m.memoryClass === 'decision'),
       conventions: active.filter((m) => m.memoryClass === 'convention'),
+      facts: active.filter((m) => m.memoryClass === 'fact' || m.memoryClass === 'reference'),
       goals: active.filter((m) => m.memoryClass === 'episode' || m.tags?.includes('derived') || m.memoryClass === 'gotcha'),
     };
 
@@ -882,11 +853,13 @@ export class TroveHQClient {
   importSnapshot(jsonText) {
     const parsed = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
     if (!parsed || !Array.isArray(parsed.documents) || !Array.isArray(parsed.memories)) {
-      throw new Error('Snapshot JSON must include documents[] and memories[] arrays.');
+      throw new Error('It isn’t a copy saved from the Studio.');
     }
+    // Leave out anything that has no id: nothing could open it or link to it
+    const whole = (list) => list.filter((x) => x && typeof x.id === 'string').map((x) => ({ ...x, title: String(x.title || x.content || x.id), content: String(x.content ?? x.summary ?? '') }));
     this.state = {
-      documents: parsed.documents,
-      memories: parsed.memories,
+      documents: whole(parsed.documents),
+      memories: whole(parsed.memories),
       edges: Array.isArray(parsed.edges) ? parsed.edges : [],
       pendingDerivations: Array.isArray(parsed.pendingDerivations) ? parsed.pendingDerivations : [],
       profileRebuiltAt: new Date().toISOString(),
