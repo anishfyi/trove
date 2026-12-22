@@ -12,7 +12,7 @@ use trove_memory::{
 };
 
 use crate::error::{ApiError, ApiJson};
-use crate::{with_db, AppState};
+use crate::{guard, with_db, AppState};
 
 pub const PROTOCOL_VERSION: &str = "2024-11-05";
 pub const SUPPORTED_VERSIONS: &[&str] = &["2024-11-05", "2025-03-26"];
@@ -400,6 +400,16 @@ const KNOWN_TOOLS: &[&str] = &[
     "list_spaces",
 ];
 
+/// Tools that keep none of the text they are given. Secret Guard checks the
+/// arguments of every other tool, so a new tool is checked until listed here.
+const STORES_NO_TEXT: &[&str] = &[
+    "search_memory",
+    "get_profile",
+    "forget_memory",
+    "get_graph",
+    "list_spaces",
+];
+
 pub async fn handle_mcp(
     State(state): State<Arc<AppState>>,
     ApiJson(req): ApiJson<JsonRpcRequest>,
@@ -453,7 +463,15 @@ pub async fn handle_mcp(
                 .cloned()
                 .unwrap_or_else(|| json!({}));
 
-            let exec_res = with_db(&state, move |store| Ok(exec_tool(store, &name, &args))).await?;
+            let exec_res = with_db(&state, move |store| {
+                if !STORES_NO_TEXT.contains(&name.as_str()) {
+                    if let Some(message) = guard::find_secret(&args) {
+                        return Ok(Err(MemoryError::validation(message)));
+                    }
+                }
+                Ok(exec_tool(store, &name, &args))
+            })
+            .await?;
             match exec_res {
                 Ok(val) => {
                     let text = serde_json::to_string_pretty(&val).unwrap_or_else(|_| "{}".into());

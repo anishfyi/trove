@@ -92,6 +92,32 @@ pub enum Confidence {
     High,
 }
 
+/// Where a secret was found and what it looks like. Never holds the value, so
+/// it is safe to print or send back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SecretHit {
+    /// 1-based line of the scanned text.
+    pub line: usize,
+    /// What the detector recognised, such as "GitHub access token".
+    pub reason: &'static str,
+}
+
+/// The first secret in `text`, if there is one. Every write path uses this to
+/// refuse text before it is stored.
+pub fn first_secret(text: &str) -> Option<SecretHit> {
+    let mut hits = Vec::new();
+    for detector in detectors::builtin() {
+        detector.run(text, &mut hits);
+    }
+    hits.iter()
+        .filter(|d| d.category == Category::Secret)
+        .min_by_key(|d| d.start)
+        .map(|d| SecretHit {
+            line: text[..d.start].matches('\n').count() + 1,
+            reason: d.reason,
+        })
+}
+
 /// Result of redacting a provider-bound prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LlmRedaction {

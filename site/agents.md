@@ -10,7 +10,7 @@ Trove is local-first memory and budgeted context retrieval for coding agents, bu
   - Trove.app (macOS) stores memory in SQLite: `L0` architecture, `L1` subsystems, `L2` modules, `L3` symbols, `L4` decisions.
 - **Budgeted retrieval**: Trove ranks symbols, file summaries, subsystem summaries and the architecture summary against the question, and adds pieces until the token budget is reached, instead of dumping whole files.
 - **Offline by default**: indexing and retrieval make no network calls. Only `trove ask` with `--provider anthropic|ollama|cmd` calls a model; the default `--provider none` stays offline.
-- **Secret Guard**: `trove remember` refuses a note with a credential in it and names the line, the Claude Code plugin scans what it writes, and Trove for Mac redacts what it finds. `trove serve` does not scan writes yet, so never send it secrets. `trove ask` redacts excerpts before any provider send, and `trove ship` strips secrets from handoff docs.
+- **Secret Guard**: `trove remember` refuses a note with a credential in it and names the line, the Claude Code plugin scans what it writes, and Trove for Mac redacts what it finds. `trove serve` refuses any write with a credential in it, over HTTP and MCP, and says which field it was in. `trove ask` redacts excerpts before any provider send, and `trove ship` strips secrets from handoff docs.
 
 ## Interfaces
 

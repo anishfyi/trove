@@ -1624,3 +1624,316 @@ async fn test_lan_mode_with_bearer_token_allows_lan_host_and_enforces_auth() {
     let resp = app.oneshot(with_auth).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 }
+
+// ---------------------------------------------------------------------------
+// Secret Guard: nothing with a credential in it reaches the store
+// ---------------------------------------------------------------------------
+
+/// A made-up token, joined at runtime so no scannable literal ships.
+fn fake_token() -> String {
+    ["ghp_", &"Ab12Cd34Ef56".repeat(3)].concat()
+}
+
+/// A library with one book, chapter and entry, plus one memory: enough for every
+/// write route to have something real to change.
+async fn app_with_content() -> (axum::Router, Value) {
+    let app = test_app();
+    let send = |method, uri: String, body| {
+        let app = app.clone();
+        async move {
+            let resp = app.oneshot(json_req(method, &uri, body)).await.unwrap();
+            assert!(resp.status().is_success(), "{uri}: {}", resp.status());
+            response_json(resp).await
+        }
+    };
+    let book = send(
+        Method::POST,
+        "/api/books".into(),
+        json!({ "title": "Book" }),
+    )
+    .await;
+    let chapter = send(
+        Method::POST,
+        format!("/api/books/{}/chapters", book["id"].as_str().unwrap()),
+        json!({ "title": "Chapter" }),
+    )
+    .await;
+    let entry = send(
+        Method::POST,
+        "/api/entries".into(),
+        json!({ "chapter_id": chapter["id"], "kind": "decision", "title": "Entry",
+                "statement": "Use SQLite.", "status": "proposed" }),
+    )
+    .await;
+    let memory = send(
+        Method::POST,
+        "/api/v1/ns/default/memories".into(),
+        json!({ "title": "Memory", "content": "Use SQLite." }),
+    )
+    .await;
+    let ids = json!({ "book": book["id"], "chapter": chapter["id"],
+                      "entry": entry["id"], "memory": memory["id"] });
+    (app, ids)
+}
+
+/// Everything the server will hand back, as one string.
+async fn everything_stored(app: &axum::Router) -> String {
+    let mut all = String::new();
+    for uri in [
+        "/api/export",
+        "/api/v1/namespaces",
+        "/api/v1/ns/default/memories?include_superseded=true&include_forgotten=true",
+        "/api/v1/ns/default/graph",
+        "/api/v1/ns/default/sync?since_seq=0",
+    ] {
+        let resp = app.clone().oneshot(get_req(uri)).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+        let mut body = response_json(resp).await;
+        if let Some(export) = body.as_object_mut() {
+            export.remove("exported_at"); // the time of asking, not content
+        }
+        all.push_str(&body.to_string());
+    }
+    all
+}
+
+#[tokio::test]
+async fn test_every_write_route_refuses_a_secret() {
+    let (app, ids) = app_with_content().await;
+    let id = |k: &str| ids[k].as_str().unwrap().to_string();
+    let bad = format!("Deploy with {}", fake_token());
+    let entry = json!({ "chapter_id": ids["chapter"], "kind": "decision", "title": "New",
+                        "statement": "s", "body": bad, "status": "proposed" });
+    let mut update = entry.clone();
+    update["expected_version"] = json!(1);
+
+    let writes = [
+        (
+            Method::POST,
+            "/api/v1/namespaces".to_string(),
+            json!({ "name": "Team", "org_context": bad }),
+            "org_context",
+        ),
+        (
+            Method::POST,
+            "/api/v1/ns/default/memories".to_string(),
+            json!({ "title": "t", "content": bad }),
+            "content",
+        ),
+        (
+            Method::POST,
+            "/api/v1/ns/default/memories".to_string(),
+            json!({ "title": "t", "content": "c", "tags": ["ok", bad] }),
+            "tags[1]",
+        ),
+        (
+            Method::POST,
+            format!("/api/v1/ns/default/memories/{}/supersede", id("memory")),
+            json!({ "replacement": { "title": "t", "reason": bad } }),
+            "replacement.reason",
+        ),
+        (
+            Method::POST,
+            "/api/v1/ns/default/documents".to_string(),
+            json!({ "title": "t", "content": format!("# Runbook\n\n{bad}") }),
+            "content, line 3",
+        ),
+        (
+            Method::POST,
+            "/api/v1/ns/default/dream".to_string(),
+            json!({ "text": bad }),
+            "text",
+        ),
+        (
+            Method::POST,
+            "/api/v1/ns/default/sync".to_string(),
+            json!({ "node_id": "other", "since_seq": 0, "latest_seq": 1, "entries": [{
+            "seq": 1, "op": "upsert", "entity_type": "namespace", "entity_id": "x", "namespace": "x", "node_id": "other", "hlc_ts": "1",
+            "payload_json": { "id": "x", "name": "x", "description": bad, "org_context": "", "created_at": "2026-01-01T00:00:00Z" } }] }),
+            "entries[0].payload_json.description",
+        ),
+        (
+            Method::POST,
+            "/api/books".to_string(),
+            json!({ "title": "t", "subtitle": bad }),
+            "subtitle",
+        ),
+        (
+            Method::POST,
+            format!("/api/books/{}/chapters", id("book")),
+            json!({ "title": bad }),
+            "title",
+        ),
+        (
+            Method::POST,
+            "/api/entries".to_string(),
+            entry.clone(),
+            "body",
+        ),
+        (
+            Method::PUT,
+            format!("/api/entries/{}", id("entry")),
+            update,
+            "body",
+        ),
+        (
+            Method::POST,
+            format!("/api/entries/{}/supersede", id("entry")),
+            json!({ "expected_version": 1, "replacement": entry }),
+            "replacement.body",
+        ),
+        (
+            Method::POST,
+            "/api/links".to_string(),
+            json!({ "from_id": ids["entry"], "to_id": bad, "kind": "related" }),
+            "to_id",
+        ),
+        (
+            Method::POST,
+            "/api/import".to_string(),
+            json!({ "description": bad }),
+            "description",
+        ),
+        // A secret in the address, not in the body.
+        (
+            Method::POST,
+            format!("/api/v1/ns/{}/memories", fake_token()),
+            json!({ "title": "t", "content": "c" }),
+            "ns",
+        ),
+    ];
+
+    let before = everything_stored(&app).await;
+    for (method, uri, body, place) in writes {
+        let resp = app
+            .clone()
+            .oneshot(json_req(method.clone(), &uri, body))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{method} {uri}");
+        let error = response_json(resp).await["error"].clone();
+        assert_eq!(error["code"], "possible_secret", "{method} {uri}: {error}");
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains(&format!("secret in {place}")),
+            "{method} {uri}: {message}"
+        );
+        assert!(
+            !message.contains(&fake_token()),
+            "{method} {uri} echoed the secret"
+        );
+    }
+    assert_eq!(
+        before,
+        everything_stored(&app).await,
+        "a refused write changed the store"
+    );
+}
+
+#[tokio::test]
+async fn test_mcp_tools_that_write_refuse_a_secret() {
+    let (app, ids) = app_with_content().await;
+    let bad = format!("Deploy with {}", fake_token());
+    let call = |name: &str, arguments: Value| {
+        let app = app.clone();
+        let body = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                           "params": { "name": name, "arguments": arguments } });
+        async move {
+            let resp = app
+                .oneshot(json_req(Method::POST, "/api/mcp", body))
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+            response_json(resp).await["result"].clone()
+        }
+    };
+
+    let before = everything_stored(&app).await;
+    for (name, arguments) in [
+        ("add_memory", json!({ "title": "t", "content": bad })),
+        (
+            "supersede_memory",
+            json!({ "id": ids["memory"], "title": bad, "content": "c" }),
+        ),
+        ("dream", json!({ "text": bad })),
+    ] {
+        let result = call(name, arguments).await;
+        assert_eq!(result["isError"], true, "{name}");
+        let text = result["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("possible secret"), "{name}: {text}");
+        assert!(!text.contains(&fake_token()), "{name} echoed the secret");
+    }
+    assert_eq!(
+        before,
+        everything_stored(&app).await,
+        "a refused tool call changed the store"
+    );
+
+    // Searching for a leaked key is how someone finds out where it went.
+    let result = call("search_memory", json!({ "query": bad })).await;
+    assert_eq!(result["isError"], false);
+    let clean = call(
+        "add_memory",
+        json!({ "title": "t", "content": "Rotate keys monthly." }),
+    )
+    .await;
+    assert_eq!(clean["isError"], false);
+}
+
+#[tokio::test]
+async fn test_secret_guard_leaves_reads_large_documents_and_bad_json_alone() {
+    let (app, _) = app_with_content().await;
+    let search = json!({ "query": fake_token() });
+    for uri in ["/api/v1/ns/default/search", "/api/v1/ns/default/recall"] {
+        let resp = app
+            .clone()
+            .oneshot(json_req(Method::POST, uri, search.clone()))
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+    }
+
+    // Past the 1 MiB default, inside the 16 MiB limit for documents.
+    let mut content = "A line about the storage engine.\n".repeat(40_000);
+    let doc = |content: &str| {
+        json_req(
+            Method::POST,
+            "/api/v1/ns/default/documents",
+            json!({ "title": "Big", "content": content }),
+        )
+    };
+    content.push_str(&fake_token());
+    let resp = app.clone().oneshot(doc(&content)).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let error = response_json(resp).await["error"].clone();
+    assert!(
+        error["message"].as_str().unwrap().contains("line 40001"),
+        "{error}"
+    );
+    content.truncate(content.len() - fake_token().len());
+    let resp = app.clone().oneshot(doc(&content)).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+
+    // Bodies the handler would reject anyway keep their usual answers.
+    let huge = json!({ "title": "t", "content": "a ".repeat(700_000) });
+    let resp = app
+        .clone()
+        .oneshot(json_req(Method::POST, "/api/v1/ns/default/memories", huge))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let mut broken = json_req(Method::POST, "/api/books", json!({}));
+    *broken.body_mut() = Body::from("{ not json");
+    let resp = app.clone().oneshot(broken).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response_json(resp).await["error"]["code"],
+        "invalid_request"
+    );
+    let resp = app
+        .clone()
+        .oneshot(json_req(Method::DELETE, "/api/books", json!({})))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
+}

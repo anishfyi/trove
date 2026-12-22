@@ -7,8 +7,6 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use trove_redact::detectors::builtin;
-use trove_redact::Category;
 
 /// Canonical entry types the remember skill writes.
 pub const ENTRY_TYPES: [&str; 8] = [
@@ -201,20 +199,11 @@ fn route_section(entry_type: &str) -> &'static str {
 /// Refuse obvious secrets: every detector category `trove.sh guard` also
 /// refuses. Names the line and the detector, never the value.
 fn guard_secrets(content: &str) -> Result<()> {
-    let mut hits = Vec::new();
-    for detector in builtin() {
-        detector.run(content, &mut hits);
-    }
-    let mut secret_hits: Vec<&trove_redact::Detection> = hits
-        .iter()
-        .filter(|d| d.category == Category::Secret)
-        .collect();
-    secret_hits.sort_by_key(|d| d.start);
-    if let Some(first) = secret_hits.first() {
-        let line = content[..first.start].matches('\n').count() + 1;
+    if let Some(hit) = trove_redact::first_secret(content) {
         bail!(
-            "refusing: possible secret at line {line} ({}); secrets do not belong in a trove, rewrite the entry without it",
-            first.reason
+            "refusing: possible secret at line {} ({}); secrets do not belong in a trove, rewrite the entry without it",
+            hit.line,
+            hit.reason
         );
     }
     Ok(())
